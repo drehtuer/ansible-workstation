@@ -1,0 +1,160 @@
+---
+# NVIDIA builds its WSL repository for x86_64 alone.
+- name: Report that there is no CUDA for this architecture
+  ansible.builtin.debug:
+    msg: >-
+      NVIDIA's WSL CUDA repository is x86_64 only, and this machine is
+      {{ ansible_facts.architecture }}; skipping CUDA.
+  when: ansible_facts.architecture != "x86_64"
+
+- name: End the role on an unsupported architecture
+  ansible.builtin.meta: end_role
+  when: ansible_facts.architecture != "x86_64"
+
+- name: Install the deb822 apt source support
+  become: true
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+
+- name: Ensure the apt keyring directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ cuda_keyring | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Install the NVIDIA CUDA signing key
+  become: true
+  ansible.builtin.copy:
+    src: "{{ cuda_key_file }}"
+    dest: "{{ cuda_keyring }}"
+    mode: "0644"
+
+# A flat repository: the suite is a path, and there are no components.
+- name: Add NVIDIA's WSL CUDA repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: cuda-wsl
+    types: [deb]
+    uris: "{{ cuda_repo_uri }}"
+    suites: ["/"]
+    signed_by: "{{ cuda_keyring }}"
+    state: present
+
+# Written before the install, so the very first apt run already prefers
+# NVIDIA's packages and refuses a Linux driver.
+- name: Prefer NVIDIA's repository for CUDA and block a Linux driver
+  become: true
+  ansible.builtin.template:
+    src: cuda.pref.j2
+    dest: /etc/apt/preferences.d/cuda.pref
+    mode: "0644"
+
+# No cache_valid_time: the source above may have just been added.
+- name: Install the CUDA toolkit
+  become: true
+  ansible.builtin.apt:
+    name: "{{ cuda_packages }}"
+    state: present
+    update_cache: true
+
+- name: Put the CUDA toolkit on PATH for login shells
+  become: true
+  ansible.builtin.template:
+    src: cuda.sh.j2
+    dest: /etc/profile.d/cuda.sh
+    mode: "0644"
+
+# The python role's uv, imported so that `--tags cuda` works on its own.
+- name: Install uv for the PyTorch venv
+  ansible.builtin.import_role:
+    name: python
+    tasks_from: uv
+  when: cuda_torch_enabled | bool
+
+# On the system python3, never a Python uv downloads: the venv should live
+# and die with the distribution's interpreter.
+- name: Create the PyTorch venv
+  become: true
+  ansible.builtin.command:
+    argv:
+      - "{{ python_uv }}"
+      - venv
+      - --python
+      - /usr/bin/python3
+      - "{{ cuda_torch_venv }}"
+    creates: "{{ cuda_torch_venv }}/bin/python"
+  environment: "{{ cuda_uv_environment }}"
+  when: cuda_torch_enabled | bool
+
+# uv installs only what differs from the pin, and lists each package it adds
+# or removes as ` + name==version` or ` - name==version`; a run that lists
+# none changed nothing.
+- name: Install PyTorch into its venv
+  become: true
+  ansible.builtin.command:
+    argv:
+      - "{{ python_uv }}"
+      - pip
+      - install
+      - --python
+      - "{{ cuda_torch_venv }}/bin/python"
+      - "torch=={{ cuda_torch_version }}"
+  environment: "{{ cuda_uv_environment }}"
+  register: cuda_torch_install
+  changed_when: cuda_torch_install.stderr is search('^ [-+] ', multiline=True)
+  when: cuda_torch_enabled | bool
+
+- name: Read the CUDA release PyTorch was built for
+  ansible.builtin.command:
+    argv:
+      - "{{ cuda_torch_venv }}/bin/python"
+      - -c
+      - import torch; print(torch.version.cuda)
+  register: cuda_torch_cuda
+  changed_when: false
+  check_mode: false
+  when:
+    - cuda_torch_enabled | bool
+    - not ansible_check_mode or (cuda_torch_venv ~ '/bin/python') is exists
+
+- name: Assert that PyTorch and the toolkit agree on the CUDA release
+  ansible.builtin.assert:
+    that:
+      - cuda_torch_cuda.stdout == cuda_version
+    fail_msg: >-
+      torch {{ cuda_torch_version }} is built for CUDA
+      {{ cuda_torch_cuda.stdout }}, but cuda_version is {{ cuda_version }}.
+      Set cuda_version to {{ cuda_torch_cuda.stdout }}, or pin a torch built
+      for {{ cuda_version }}.
+    quiet: true
+  when: cuda_torch_cuda is not skipped
+
+- name: Look for the CUDA driver that Windows provides
+  ansible.builtin.stat:
+    path: /usr/lib/wsl/lib/libcuda.so.1
+  register: cuda_wsl_driver
+
+# A warning, not a failure: a container has no GPU either, and the toolkit
+# still installs and compiles there.
+- name: Warn when Windows provides no CUDA driver
+  ansible.builtin.debug:
+    msg: >-
+      /usr/lib/wsl/lib/libcuda.so.1 does not exist, so nothing compiled here
+      can run on a GPU. Install the NVIDIA driver on Windows -- r580 or newer
+      for CUDA 13 -- and restart WSL. Never install a Linux driver inside WSL.
+  when: not cuda_wsl_driver.stat.exists
+
+- name: Look for a Linux driver's libcuda
+  ansible.builtin.stat:
+    path: /usr/lib/x86_64-linux-gnu/libcuda.so.1
+  register: cuda_linux_driver
+
+- name: Warn when a Linux driver shadows the WSL one
+  ansible.builtin.debug:
+    msg: >-
+      /usr/lib/x86_64-linux-gnu/libcuda.so.1 exists: a Linux NVIDIA driver
+      is installed, and its libcuda shadows the one Windows provides. Remove
+      it -- `dpkg -S libcuda.so.1` names the package.
+  when: cuda_linux_driver.stat.exists

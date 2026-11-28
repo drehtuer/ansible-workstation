@@ -1,0 +1,10 @@
+# Managed by ansible-workstation, roles/cuda.
+#
+# The CUDA {{ cuda_version }} toolkit installs under {{ cuda_home }}, which is
+# not on PATH.  Appended, so it shadows nothing.  Read by login shells through
+# /etc/profile -- zsh does not read it.
+case ":${PATH}:" in
+    *":{{ cuda_home }}/bin:"*) ;;
+    *) PATH="${PATH}:{{ cuda_home }}/bin" ;;
+esac
+export PATH

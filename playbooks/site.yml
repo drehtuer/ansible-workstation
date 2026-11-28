@@ -62,3 +62,6 @@
     - role: kvm
       tags: [kvm]
       when: enable_kvm | bool
+    - role: cuda
+      tags: [cuda]
+      when: enable_cuda | bool

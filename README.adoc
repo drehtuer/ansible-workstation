@@ -62,10 +62,11 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Roles
 | `wsl`, `base`, `shell`, `chezmoi`, `git`, `editor`, `docker`, `fonts`,
-  `nodejs`, `claude`, `network`, `python`, `android`, `browser`, `kvm` on the
-  Linux side; `wslconfig` and `windows` on the Windows side; `wsl_compact`,
-  `wsl_update` and `wsl_shutdown` on request only. All but `windows`, whose
-  inputs are still empty, install the real toolset — see <<toolset>>.
+  `nodejs`, `claude`, `network`, `python`, `android`, `browser`, `kvm`,
+  `cuda` on the Linux side; `wslconfig` and `windows` on the Windows side;
+  `wsl_compact`, `wsl_update` and `wsl_shutdown` on request only. All but
+  `windows`, whose inputs are still empty, install the real toolset — see
+  <<toolset>>.
 
 | Personal data
 | None. Personal settings live in the dotfiles repository; `gitleaks` and
@@ -146,6 +147,13 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   is the PPA build rather than the archive's, `docker buildx` and `docker
   compose` answer, and 18 Fira Code Nerd Font faces are registered with
   fontconfig reporting `calt on` for them.
+* CUDA and PyTorch, in a 26.04 container handed the GPU of a WSL host
+  (`/dev/dxg` and `/usr/lib/wsl`): `cuda-toolkit-13-2` comes from NVIDIA's
+  repository, `nvcc` 13.2 is on a login shell's `PATH`, a kernel it compiles
+  runs on the GPU, and torch 2.15.0 reports CUDA 13.2 and multiplies a
+  matrix on the device. `libnvidia-compute-*` has no install candidate, so
+  the archive's `nvidia-cuda-toolkit` cannot be installed. Without a GPU
+  — the converge on both releases — the role installs the same and warns.
 * Python syntax, shell syntax and YAML/JSON parsing.
 
 .What is not verified
@@ -166,6 +174,8 @@ containers, as root. Still untested:
   not the init system, and a container has no init at all
 * KVM with hardware acceleration: a container has no `/dev/kvm`, so only the
   installation and the warning for its absence are exercised
+* the `cuda` role on a WSL host itself rather than in a container that is
+  handed the GPU, and on 24.04 with a GPU at all
 
 [#roadmap]
 == Roadmap
@@ -179,6 +189,10 @@ Ordered roughly by dependency.
 . *Fork for work.* Once the personal setup is stable, fork to the internal host
   (see <<separation>>).
 . *Pick a license.*
+. *GPU in containers.* `nvidia-container-toolkit` is in the same NVIDIA
+  repository as the CUDA toolkit; `docker run --gpus` also needs the
+  runtime registered in `/etc/docker/daemon.json`, the way
+  `docker_daemon_mtu` amends it (see <<docker-mtu>>).
 . *Turn off Dependabot security updates* in the repository settings, or
   the same fix arrives twice: Renovate opens security PRs as well.
 
@@ -213,6 +227,12 @@ Ordered roughly by dependency.
 * *Dependabot version updates.* Dependabot cannot see a version inside a
   role variable or a `gem install` line, nor the Galaxy requirements;
   Renovate covers all of them from one file, see <<pins>>.
+* *CUDA from the Ubuntu archive.* 24.04's `nvidia-cuda-toolkit` pulls in a
+  Linux driver's `libcuda`, which breaks CUDA on WSL, and 26.04's carries a
+  single minor line, where PyTorch decides the minor. NVIDIA's WSL
+  repository serves both releases without a driver, see <<cuda>>.
+* *Installing PyTorch with pip.* Every venv a role builds is built with
+  `uv`, see <<python>>.
 * *Configuring a Hyper-V switch* — a fixed subnet for WSL's NAT switch or for
   Hyper-V's Default Switch. Hyper-V is outside what this repository manages,
   and mirrored networking (see <<wslconfig>>) removes WSL's own subnet
@@ -431,16 +451,17 @@ throwaway converge tests only.
 │   ├── android/
 │   ├── browser/               <16>
 │   ├── kvm/
+│   ├── cuda/                  <17>
 │   ├── wslconfig/
 │   ├── wsl_compact/
 │   ├── wsl_update/
 │   ├── wsl_shutdown/
-│   └── windows/               <17>
+│   └── windows/               <18>
 ├── scripts/
-│   ├── install-uv.sh          <18>
-│   └── bootstrap.sh           <19>
-├── tests/                     <20>
-└── docs/                      <21>
+│   ├── install-uv.sh          <19>
+│   └── bootstrap.sh           <20>
+├── tests/                     <21>
+└── docs/                      <22>
     ├── antora.yml
     ├── extensions/
     │   ├── repository_pages.js
@@ -468,12 +489,13 @@ throwaway converge tests only.
 <14> Windows-side configuration, opt-in.
 <15> `/etc/wsl.conf`, interop, systemd, Windows path handling.
 <16> Firefox from Mozilla's apt repository, not the snap, see <<firefox>>.
-<17> Windows tasks driven through WSL interop.
-<18> Standalone `uv` installer, shared by host and devcontainer.
-<19> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
+<17> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
+<18> Windows tasks driven through WSL interop.
+<19> Standalone `uv` installer, shared by host and devcontainer.
+<20> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
      next steps.
-<20> The converge script CI runs.
-<21> The Antora component: one module, `ROOT`, unversioned.
+<21> The converge script CI runs.
+<22> The Antora component: one module, `ROOT`, unversioned.
 
 == Quick start
 
@@ -600,7 +622,7 @@ visible from where it sits.
 
 | `python`
 | `python-is-python3`, `python3-invoke`, `python3-pip`, `python3-venv`,
-  `pipx`
+  `pipx`, and `uv` from its GitHub release
 
 | `android`
 | `adb` and `fastboot`
@@ -611,6 +633,10 @@ visible from where it sits.
 | `kvm`
 | QEMU, libvirt, `virt-install`, `virt-top`, OVMF and `kvm-ok`, and
   membership in the `kvm` and `libvirt` groups
+
+| `cuda`
+| The CUDA toolkit from NVIDIA's WSL repository, at the release PyTorch is
+  built for, and PyTorch in a venv at `/opt/torch`
 |===
 
 Node is the clearest case for that second source: 24.04's archive still
@@ -621,7 +647,8 @@ a release or two, which is unremarkable for `jq` and fatal for a runtime that
 has gone end-of-life — so when the archive's version cannot do the job, this
 repository takes the upstream source instead — or when the archive has no
 version at all. Today that means the neovim PPA, NodeSource, GitHub's CLI
-repository and Mozilla's; the list is expected to grow.
+repository, Mozilla's and NVIDIA's CUDA repository for WSL; the list is
+expected to grow.
 
 `gh` is the case of an archive version that is maintained but frozen: 24.04
 ships 2.45.0 and 26.04 2.46.0, both from early 2024, patched for security and
@@ -955,6 +982,81 @@ still refuses `pip install` into the system Python. `python3-invoke` puts
 this repository's own Invoke is still the locked one, run as
 `uv run invoke`.
 
+`uv` is installed system-wide, as `/usr/local/bin/uv` and `uvx`. Neither
+archive carries it, so it comes from its GitHub release, pinned to a version
+and a SHA-256 per architecture the way chezmoi is (see <<chezmoi>>). It is
+what a role builds a venv with — PyTorch's, see <<cuda>> — and pip is not
+used for that. A per-user `uv` that `scripts/install-uv.sh` put into
+`~/.local/bin` can stay beside it; that one updates itself.
+
+[#cuda]
+=== CUDA and PyTorch
+
+On WSL the GPU driver belongs to *Windows*. The NVIDIA driver installed
+there hands the GPU to the VM and maps its user-mode half — `libcuda.so`,
+`nvidia-smi` — into `/usr/lib/wsl/lib`. The distro needs the toolkit and no
+Linux driver at all: a Linux driver's `libcuda` shadows the one WSL provides,
+and CUDA stops working.
+
+NVIDIA builds a repository for exactly that, `wsl-ubuntu`: the toolkit, never
+a driver package, one flat suite for every Ubuntu release, x86_64 only. The
+archive does not do the job. 24.04 offers `nvidia-cuda-toolkit` 12.0, which
+depends on `libcuda-12.0-1` and so pulls in `libnvidia-compute` — the one
+thing that must not be installed. 26.04's multiverse carries NVIDIA's own
+packages, repackaged, but a single minor line, 13.1, and the minor is not
+ours to choose:
+
+[source,yaml]
+----
+cuda_version: "13.2"         # <1>
+cuda_torch_version: "2.15.0" # <2>
+----
+<1> The toolkit's release: `cuda-toolkit-13-2`, under `/usr/local/cuda-13.2`.
+<2> PyTorch, from PyPI, whose Linux wheel is built against CUDA 13.2.
+
+*PyTorch fixes the release.* A torch wheel is built against one CUDA
+release, and an extension compiled with `nvcc` has to match it. After
+installing torch the role reads `torch.version.cuda` and fails the run when
+it is not `cuda_version`, naming the release to set. A torch upgrade can
+therefore mean a toolkit upgrade, and the converge of a Renovate pull request
+says so. The newest toolkit is not necessarily the right one: torch 2.15.0 is
+also published for 13.4, which NVIDIA's WSL repository does not carry yet.
+
+*Toolkits install side by side.* Changing `cuda_version` installs the new
+one and leaves the old under `/usr/local/cuda-<x.y>`; remove it with apt when
+it is no longer needed. Within a release, the `safe` upgrade in `base` keeps
+the patch level current.
+
+*PyTorch lives in a venv of its own,* `/opt/torch`, built with `uv` on the
+system `python3`. Neither archive has a CUDA build, and PEP 668 keeps it out
+of the system Python. The venv is root-owned, so it holds exactly what is
+pinned; a project that needs more builds its own. The wheel brings the CUDA
+runtime libraries it needs as Python packages, so torch would run without
+the toolkit — the toolkit is for `nvcc` and for extensions.
+
+[source,bash]
+----
+/opt/torch/bin/python -c 'import torch; print(torch.cuda.is_available())'
+nvcc --version               # in a new login shell
+----
+
+*apt is told which source wins, and what never to install.*
+`/etc/apt/preferences.d/cuda.pref` pins NVIDIA's repository at 600, because
+26.04's archive carries packages of the same names, and pins the packages of
+a Linux driver — `libnvidia-compute-*`, `nvidia-driver-*`, `nvidia-utils-*`,
+`nvidia-dkms-*` — at -1, so nothing can pull one in. The role warns when
+Windows provides no `libcuda` (no NVIDIA driver, or one too old: CUDA 13
+needs r580) and when a Linux driver's `libcuda` is already installed.
+
+`/etc/profile.d/cuda.sh` appends the toolkit's `bin` to `PATH` for login
+shells. zsh does not read `/etc/profile.d`; a zsh profile in the dotfiles
+repository has to add `/usr/local/cuda-<x.y>/bin` itself. The libraries are
+found without help: the toolkit registers them with `ldconfig`.
+
+CUDA 13 no longer supports Maxwell, Pascal and Volta GPUs. Those need a 12.x
+`cuda_version` and a torch built for it. `enable_cuda: false` leaves out the
+role — about 10 GB — on a machine without an NVIDIA GPU.
+
 === The Fira Code Nerd Font
 
 Fira Code is the ligature-carrying family; FiraMono is the same design with
@@ -1125,7 +1227,7 @@ CI runs *those same tasks*. There is no CI-only command.
   `pyproject.toml`
 
 | `invoke checksums [--check]`
-| Rewrite the SHA-256 pins of chezmoi and the Nerd Font to match their
+| Rewrite the SHA-256 pins of chezmoi, the Nerd Font and uv to match their
   pinned versions; `--check` only reports
 
 | `invoke fmt`
@@ -1159,8 +1261,10 @@ CI runs *those same tasks*. There is no CI-only command.
 ====
 `invoke converge` downloads from the internet *inside a container*: the Nerd
 Font from GitHub, node from `deb.nodesource.com`, `gh` from
-`cli.github.com`, Claude Code from `claude.ai` and `downloads.claude.ai`, and
-Firefox from `packages.mozilla.org`. If those hang while the Ubuntu archive
+`cli.github.com`, Claude Code from `claude.ai` and `downloads.claude.ai`,
+Firefox from `packages.mozilla.org`, uv from GitHub, and the CUDA toolkit
+and PyTorch — several gigabytes — from `developer.download.nvidia.com` and
+PyPI. If those hang while the Ubuntu archive
 works fine, check the MTU rather than the roles:
 
 [source,bash]
@@ -1311,7 +1415,8 @@ one like any other change.
 | `nodejs_global_packages`
 | a custom rule for the `name` / `version` line pair
 
-| `chezmoi_version`, `fonts_nerd_fonts_version`
+| `chezmoi_version`, `fonts_nerd_fonts_version`, `python_uv_version`,
+  `cuda_torch_version`
 | a `# renovate: datasource=… depName=…` comment on the line above
 
 | `gem install <name> -v <version>`
@@ -1327,7 +1432,7 @@ month. Commit subjects follow the conventional style, `chore(deps): …`.
 
 Two pins need a hand on the Renovate branch:
 
-* *A SHA-256 next to the version* — chezmoi and the Nerd Font. Renovate
+* *A SHA-256 next to the version* — chezmoi, the Nerd Font and uv. Renovate
   raises the version but cannot compute the checksum, so converge fails
   until `uv run invoke checksums` has rewritten it from the release's own
   checksums file. The pull request says so.
@@ -1335,8 +1440,12 @@ Two pins need a hand on the Renovate branch:
   the export. A bump that reaches the runtime dependencies fails
   `invoke lint` — `lock-check` — until `uv run invoke lock` has
   regenerated it. Dev-only bumps never touch it.
+* *`cuda_torch_version`* — a new torch may be built for another CUDA
+  release. Converge then fails on the role's check and names the release;
+  set `cuda_version` to it, see <<cuda>>.
 
-Left to a person on purpose: `nodejs_major`, the node LTS line, and the
+Left to a person on purpose: `nodejs_major`, the node LTS line,
+`cuda_version`, which follows torch, and the
 devcontainer's base image, whose `ubuntu-24.04` tag is not a version
 Renovate can compare.
 

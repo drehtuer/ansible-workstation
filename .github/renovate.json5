@@ -75,12 +75,27 @@
       extractVersion: '^v(?<version>.+)$',
     },
     {
-      // These two are pinned to a SHA-256 as well as a version, and
+      // These are pinned to a SHA-256 as well as a version, and
       // Renovate can only raise the version.
-      matchDepNames: ['twpayne/chezmoi', 'ryanoasis/nerd-fonts'],
+      matchDepNames: [
+        'twpayne/chezmoi',
+        'ryanoasis/nerd-fonts',
+        'astral-sh/uv',
+      ],
       prBodyNotes: [
         '**Checksums:** run `uv run invoke checksums` on this branch and \
 commit the result. Converge fails until the SHA-256 matches.',
+      ],
+    },
+    {
+      // A torch wheel is built against one CUDA release, and the cuda
+      // role installs the toolkit of that release.  The role checks the
+      // two agree; Renovate cannot.
+      matchDepNames: ['torch'],
+      prBodyNotes: [
+        '**CUDA:** this torch may be built for another CUDA release. If \
+converge fails on it, set `cuda_version` in `roles/cuda/defaults/main.yml` \
+to the release it names.',
       ],
     },
   ],

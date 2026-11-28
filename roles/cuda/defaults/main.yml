@@ -1,0 +1,90 @@
+---
+# The CUDA toolkit for WSL 2, from NVIDIA's WSL repository, and PyTorch on
+# top of it.
+#
+# On WSL the GPU driver belongs to Windows.  The NVIDIA driver installed
+# there hands the GPU to the VM and maps its user-mode half -- libcuda.so,
+# nvidia-smi -- into /usr/lib/wsl/lib.  The distro needs the toolkit and no
+# Linux driver at all: a Linux libcuda shadows the one WSL provides, and
+# CUDA stops working.
+#
+# NVIDIA's wsl-ubuntu repository is built for exactly that: the toolkit,
+# never a driver package.  The archive cannot do the job:
+#
+# * 24.04 offers only nvidia-cuda-toolkit 12.0, which depends on
+#   libcuda-12.0-1 and so pulls in libnvidia-compute -- a Linux driver's
+#   libcuda, the one thing that must not be installed here.
+# * 26.04's multiverse carries NVIDIA's packages, repackaged, but a single
+#   minor line (13.1), and PyTorch decides which minor is needed, see
+#   cuda_version below.
+#
+# The repository is distribution-agnostic -- one flat suite serves every
+# Ubuntu release -- and x86_64 only; the role skips itself elsewhere.
+cuda_repo_base: https://developer.download.nvidia.com/compute/cuda/repos
+cuda_repo_uri: "{{ cuda_repo_base }}/wsl-ubuntu/x86_64/"
+cuda_keyring: /etc/apt/keyrings/nvidia-cuda.asc
+
+# The signing key ships with the role, in files/.  Refresh with:
+#
+#   curl -fsSL "https://developer.download.nvidia.com/compute/cuda/\
+#   repos/wsl-ubuntu/x86_64/3bf863cc.pub" -o roles/cuda/files/nvidia-cuda.asc
+#
+# and check the fingerprint before committing:
+#
+#   gpg --show-keys roles/cuda/files/nvidia-cuda.asc
+#   # EB69 3B30 35CD 5710 E231  E123 A4B4 6996 3BF8 63CC
+cuda_key_file: nvidia-cuda.asc
+
+# 26.04's multiverse ships NVIDIA's packages under the same names, so apt
+# would otherwise pick whichever version number is higher.  The repository
+# carries nothing but NVIDIA's CUDA stack, so the pin covers all of it; 600
+# beats the archive's default 500.
+cuda_repo_pin_priority: 600
+
+# Never installable, from any source: the packages of a Linux NVIDIA driver.
+# libnvidia-compute ships a libcuda that shadows /usr/lib/wsl/lib, and
+# nvidia-utils an nvidia-smi that shadows the Windows driver's.  The Ubuntu
+# archive's nvidia-cuda-toolkit, for one, would pull them in.
+cuda_blocked_packages:
+  - "libnvidia-compute-*"
+  - "nvidia-dkms-*"
+  - "nvidia-driver-[0-9]*"
+  - "nvidia-utils-*"
+
+# The toolkit's minor line.  PyTorch fixes it: a torch wheel is built
+# against one CUDA release, and extensions compiled with nvcc must match
+# it.  torch 2.15.0 on PyPI is built for 13.2.  The role reads
+# torch.version.cuda after installing torch and fails when the two differ,
+# so raising cuda_torch_version may mean raising this as well.
+#
+# The Windows driver caps what can run: CUDA 13 needs r580 or newer.  CUDA
+# 13 also dropped Maxwell, Pascal and Volta GPUs, which need a 12.x line --
+# and a torch built for it.
+#
+# A toolkit installs side by side with others under /usr/local/cuda-<x.y>;
+# changing the line installs the new one and leaves the old one in place.
+cuda_version: "13.2"
+cuda_packages:
+  - "cuda-toolkit-{{ cuda_version | replace('.', '-') }}"
+cuda_home: "/usr/local/cuda-{{ cuda_version }}"
+
+# PyTorch, in a venv of its own: neither archive has a CUDA build, and PEP
+# 668 keeps everything out of the system Python.  uv builds the venv and
+# installs into it -- the python role's uv, which this role imports.  The
+# venv is root-owned, so what is in it is what is pinned here; a project
+# that needs more makes its own.
+#
+# PyPI's Linux wheel is the CUDA build and brings the CUDA runtime it needs
+# as Python packages; the toolkit above is for nvcc and extensions.
+cuda_torch_enabled: true
+# renovate: datasource=pypi depName=torch
+cuda_torch_version: "2.15.0"
+cuda_torch_venv: /opt/torch
+
+# uv runs as root here.  No cache, because the wheels are gigabytes and
+# needed once; no Python downloads, because the venv is built on the
+# system's; no uv.toml, because root's configuration has no say.
+cuda_uv_environment:
+  UV_NO_CACHE: "1"
+  UV_PYTHON_DOWNLOADS: never
+  UV_NO_CONFIG: "1"

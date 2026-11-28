@@ -4,3 +4,6 @@
   ansible.builtin.apt:
     name: "{{ python_packages }}"
     state: present
+
+- name: Install uv
+  ansible.builtin.import_tasks: uv.yml

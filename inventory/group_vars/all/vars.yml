@@ -26,3 +26,4 @@ enable_docker: true
 enable_fonts: true
 enable_nodejs: true
 enable_claude: true
+enable_cuda: true

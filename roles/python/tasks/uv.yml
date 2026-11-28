@@ -1,0 +1,55 @@
+---
+# uv, system-wide.  Also imported by the cuda role, which builds its PyTorch
+# venv with it, so that `--tags cuda` works on its own.
+
+- name: Assert that uv is pinned for this architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture in python_uv_sha256
+    fail_msg: >-
+      No uv release is pinned for {{ ansible_facts.architecture }}; supported:
+      {{ python_uv_sha256 | list | join(', ') }}.
+    quiet: true
+
+- name: Read the installed uv version
+  ansible.builtin.command:
+    argv: ["{{ python_uv }}", --version]
+  register: python_uv_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# `uv 0.13.8 (<commit> <date>)`; nothing at all when uv is missing.
+- name: Install uv
+  vars:
+    python_uv_archive: >-
+      uv-{{ ansible_facts.architecture }}-unknown-linux-gnu.tar.gz
+  when: >-
+    python_uv_installed.stdout.split()[1:2] != [python_uv_version]
+  become: true
+  block:
+    - name: Create the uv download directory
+      ansible.builtin.file:
+        path: "{{ python_uv_cache_dir }}"
+        state: directory
+        mode: "0755"
+
+    # The checksum makes a rebuilt release a failure.
+    - name: Download the uv release
+      ansible.builtin.get_url:
+        url: >-
+          {{ python_uv_url }}/{{ python_uv_version }}/{{ python_uv_archive }}
+        dest: "{{ python_uv_cache_dir }}/{{ python_uv_archive }}"
+        checksum: >-
+          sha256:{{ python_uv_sha256[ansible_facts.architecture] }}
+        mode: "0644"
+
+    # The archive holds one directory with uv and uvx in it.
+    - name: Unpack uv and uvx
+      ansible.builtin.unarchive:
+        src: "{{ python_uv_cache_dir }}/{{ python_uv_archive }}"
+        dest: "{{ python_uv_install_dir }}"
+        remote_src: true
+        extra_opts: [--strip-components=1]
+        owner: root
+        group: root
