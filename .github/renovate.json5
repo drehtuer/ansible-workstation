@@ -52,8 +52,8 @@
       groupName: 'Python toolchain',
     },
     {
-      // 2.22 needs Python 3.13, and 24.04 ships 3.12.  See CLAUDE.adoc,
-      // "Decisions already made".
+      // 2.22 needs Python 3.13, and the devcontainer's 24.04 base ships
+      // 3.12.  See CLAUDE.adoc, "Decisions already made".
       matchPackageNames: ['ansible-core'],
       allowedVersions: '<2.22',
     },

@@ -1,7 +1,7 @@
 ---
 # Firefox, from Mozilla's own apt repository.
 #
-# The archive's `firefox` is not a browser: on 24.04 and 26.04 alike it is a
+# The archive's `firefox` is not a browser: on 26.04 it is a
 # transitional package, version 1:1snap1, that pre-depends on snapd and
 # installs the snap.  That needs snapd running, which a WSL distro without
 # systemd and every container lack, and it puts the browser outside apt.

@@ -17,7 +17,6 @@
       vars:
         supported_ubuntu_releases:
           - "26.04"
-          - "24.04"
       tags: [always]
 
   roles:

@@ -11,15 +11,15 @@
 # NVIDIA's wsl-ubuntu repository is built for exactly that: the toolkit,
 # never a driver package.  The archive cannot do the job:
 #
-# * 24.04 offers only nvidia-cuda-toolkit 12.0, which depends on
-#   libcuda-12.0-1 and so pulls in libnvidia-compute -- a Linux driver's
-#   libcuda, the one thing that must not be installed here.
-# * 26.04's multiverse carries NVIDIA's packages, repackaged, but a single
+# * Its nvidia-cuda-toolkit (12.4) depends on libcuda-12.4-1 and so pulls
+#   in libnvidia-compute -- a Linux driver's libcuda, the one thing that
+#   must not be installed here.
+# * Its multiverse carries NVIDIA's packages, repackaged, but a single
 #   minor line (13.1), and PyTorch decides which minor is needed, see
 #   cuda_version below.
 #
-# The repository is distribution-agnostic -- one flat suite serves every
-# Ubuntu release -- and x86_64 only; the role skips itself elsewhere.
+# The repository is distribution-agnostic -- one flat suite, no codename --
+# and x86_64 only; the role skips itself elsewhere.
 cuda_repo_base: https://developer.download.nvidia.com/compute/cuda/repos
 cuda_repo_uri: "{{ cuda_repo_base }}/wsl-ubuntu/x86_64/"
 cuda_keyring: /etc/apt/keyrings/nvidia-cuda.asc

@@ -8,7 +8,7 @@ git_packages:
   - glab
 
 # gh is in the archive, but frozen at the version each release shipped with:
-# 2.45.0 on 24.04 and 2.46.0 on 26.04, both from early 2024, patched for
+# 2.46.0 on 26.04, from early 2024, patched for
 # security and nothing else.  gh is a client for a service that keeps
 # changing, and the commands for what GitHub adds arrive only in new gh
 # releases -- `gh attestation`, for one, needs 2.49.  GitHub's repository

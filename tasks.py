@@ -23,7 +23,7 @@ PLAYBOOKS = [
 ]
 # The first entry is the default target: `invoke converge` with no
 # `--ubuntu` uses it.
-UBUNTU_TARGETS = ["26.04", "24.04"]
+UBUNTU_TARGETS = ["26.04"]
 
 # requirements.txt is this command's output, never edited by hand.
 EXPORT = "uv export --no-dev --no-hashes --format requirements-txt"
