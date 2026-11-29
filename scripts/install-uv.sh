@@ -3,10 +3,11 @@
 # Install uv and its system prerequisites on a clean Ubuntu.
 #
 # Deliberately standalone: it makes no assumption about this repository, so the
-# same script serves three callers --
+# same script serves two callers --
 #   * a fresh WSL distribution, run by hand
 #   * scripts/bootstrap.sh, which continues with the project virtualenv
-#   * the devcontainer image build, which runs it as root
+# It works as root as well as unprivileged.  In the devcontainer uv comes with
+# the image, so the script finds it there and does nothing.
 #
 # Idempotent: re-running it when uv is already present does nothing.
 #

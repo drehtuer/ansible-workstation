@@ -1,33 +1,35 @@
 {
   "name": "ansible-workstation",
-  "build": {
-    "dockerfile": "Dockerfile",
-    // Context is the repository root so the image can reuse
-    // scripts/install-uv.sh.
-    "context": ".."
-  },
-  "features": {
-    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
-    // Node is here for Antora, which builds the documentation site.
-    // It is a documentation dependency only -- nothing provisioned by the
-    // playbooks needs it.
-    "ghcr.io/devcontainers/features/node:1": {
-      "version": "26"
-    }
-  },
+  // The shared `ansible` build container (drehtuer/BuildContainers): Ubuntu
+  // 26.04 with uv, Python 3.12, Node.js, asciidoctor, kramdoc, gitleaks, gh
+  // and the Docker CLI.  CI's lint and site jobs run in the same image, so a
+  // red check reproduces here.  The digest is pinned; Renovate moves it here
+  // and in the workflows together.
+  "image": "ghcr.io/drehtuer/ansible:latest@sha256:feef9232c6226d66399997bacee044c910ea53fd41a4c1a8dfba26a9d7e83a30", // editorconfig-checker-disable-line
+  // builder is the image's user, remapped to the host's UID on start, so
+  // files written into the checkout belong to the WSL user.
+  "remoteUser": "builder",
+  // The checkout at the same path as on the host: `invoke converge` hands
+  // it to the host's Docker daemon as a bind mount, and the daemon resolves
+  // the path on the host, not in here.
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind", // editorconfig-checker-disable-line
+  "workspaceFolder": "${localWorkspaceFolder}",
   "mounts": [
-    // Claude Code state and credentials, shared with the host.  Read-write:
-    // Claude Code writes session data, and changes should persist.
-    "source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind",
+    // uv's package cache, shared with the other repositories that use the
+    // build containers.
+    "source=uv-cache,target=/home/builder/.cache/uv,type=volume",
+    // The host's Docker daemon, for the converge tests.  `sudo host-access`
+    // below puts builder into the socket's group.
+    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind",
     // SSH keys, mounted READ-ONLY on purpose: the container needs them to sign
     // commits and push, but nothing in here should ever modify your keys.
     // Consequence: ssh cannot append to known_hosts, so a first connection to
     // an unknown host fails instead of prompting.  Accept the host key once on
     // the WSL side, or drop ",readonly" if that becomes tedious.
-    "source=${localEnv:HOME}/.ssh,target=/home/vscode/.ssh,type=bind,readonly"
+    "source=${localEnv:HOME}/.ssh,target=/home/builder/.ssh,type=bind,readonly"
   ],
   "postCreateCommand": "./scripts/bootstrap.sh",
-  "remoteUser": "vscode",
+  "postStartCommand": "sudo host-access",
   "customizations": {
     "vscode": {
       "extensions": [

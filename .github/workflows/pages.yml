@@ -30,8 +30,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Built in the devcontainer's image, the same as ci.yml's site job;
+  # only the deployment runs on the runner.
   build:
     runs-on: ubuntu-latest
+    container:
+      # yamllint disable-line rule:line-length
+      image: ghcr.io/drehtuer/ansible:latest@sha256:feef9232c6226d66399997bacee044c910ea53fd41a4c1a8dfba26a9d7e83a30
     # configure-pages only reads the Pages settings.
     permissions:
       contents: read
@@ -48,27 +53,8 @@ jobs:
           persist-credentials: false
 
       # No dependency caches in the job that publishes: a cache written by
-      # any other workflow run could otherwise reach the released site.
-      - name: Install uv
-        # yamllint disable-line rule:line-length
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          enable-cache: false
-
-      # yamllint disable-line rule:line-length
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "26"
-          package-manager-cache: false
-
-      # yamllint disable-line rule:line-length
-      - uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
-        with:
-          ruby-version: "4.0"
-
-      # kramdoc converts the Markdown pages during the site build.
-      - run: gem install kramdown-asciidoc -v 2.1.1
-
+      # any other workflow run could otherwise reach the released site.  The
+      # image brings uv, Node.js and kramdoc; nothing is restored.
       - run: uv run invoke site
 
       # yamllint disable-line rule:line-length

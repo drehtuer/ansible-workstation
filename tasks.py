@@ -107,8 +107,8 @@ def leaks(c: Context) -> None:
     """Scan the whole git history for committed secrets with gitleaks.
 
     gitleaks is not on PyPI, so it is the one lint tool outside uv.lock:
-    the devcontainer and CI install it from the Ubuntu archive.  Findings
-    are redacted, so a real secret is not printed a second time.
+    the shared build container brings it to the devcontainer and CI.
+    Findings are redacted, so a real secret is not printed a second time.
     """
     if shutil.which("gitleaks") is None:
         raise Exit(
