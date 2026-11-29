@@ -52,13 +52,6 @@
       groupName: 'Python toolchain',
     },
     {
-      // 2.22 needs Python 3.13, and uv runs the project on the 3.12 that
-      // the shared build container preinstalls.  See CLAUDE.adoc,
-      // "Decisions already made".
-      matchPackageNames: ['ansible-core'],
-      allowedVersions: '<2.22',
-    },
-    {
       matchManagers: ['npm'],
       groupName: 'Antora',
     },

@@ -1,7 +1,7 @@
 {
   "name": "ansible-workstation",
   // The shared `ansible` build container (drehtuer/BuildContainers): Ubuntu
-  // 26.04 with uv, Python 3.12, Node.js, asciidoctor, kramdoc, gitleaks, gh
+  // 26.04 with uv, Python 3.14, Node.js, asciidoctor, kramdoc, gitleaks, gh
   // and the Docker CLI.  CI's lint and site jobs run in the same image, so a
   // red check reproduces here.  The digest is pinned; Renovate moves it here
   // and in the workflows together.
