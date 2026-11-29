@@ -1,5 +1,6 @@
 ---
-# Firefox, from Mozilla's own apt repository.
+# Firefox, from Mozilla's own apt repository, and Google Chrome, from
+# Google's.
 #
 # The archive's `firefox` is not a browser: on 26.04 it is a
 # transitional package, version 1:1snap1, that pre-depends on snapd and
@@ -32,3 +33,40 @@ browser_mozilla_pin_priority: 1000
 
 browser_packages:
   - firefox
+
+# Google Chrome.  The archive has none, and its chromium-browser is a snap
+# stub as well (2:1snap1), with the same problems as firefox's.  Google
+# publishes Chrome for amd64 and arm64 in its own repository.
+browser_chrome_enabled: true
+browser_chrome_repo_uri: https://dl.google.com/linux/chrome-stable/deb/
+browser_chrome_repo_suite: stable
+browser_chrome_keyring: /etc/apt/keyrings/google-chrome.asc
+
+# The signing key ships with the role, in files/.  Google signs with
+# subkeys that expire and are replaced every few years, so a refresh is due
+# before the newest one runs out (2029-03).  Refresh with:
+#
+#   curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+#     -o roles/browser/files/google-chrome.asc
+#
+# and check the fingerprint before committing:
+#
+#   gpg --show-keys roles/browser/files/google-chrome.asc
+#   # EB4C 1BFD 4F04 2F6D DDCC  EC91 7721 F63B D38B 4796
+browser_chrome_key_file: google-chrome.asc
+
+# Chrome manages an apt source of its own: its postinst and a daily cron job
+# write /etc/apt/sources.list.d/google-chrome.sources, with the key they
+# drop in /usr/share/keyrings, and rewrite that file whenever it exists.
+# Next to the role's source it would be a duplicate at best, and a
+# "Conflicting values set for option Signed-By" error that breaks every apt
+# run at worst.  So the role's source has a name of its own, Google's file
+# is removed -- its header says it is not recreated once removed -- and
+# /etc/default/google-chrome turns both of the package's mechanisms off.
+browser_chrome_source_name: google-chrome-stable
+browser_chrome_vendor_sources:
+  - /etc/apt/sources.list.d/google-chrome.list
+  - /etc/apt/sources.list.d/google-chrome.sources
+
+browser_chrome_packages:
+  - google-chrome-stable

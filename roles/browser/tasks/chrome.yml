@@ -1,0 +1,37 @@
+---
+# The apt source for Google Chrome.  The install itself happens in main.yml,
+# together with Firefox, after one cache update.
+
+- name: Install the Google signing key
+  become: true
+  ansible.builtin.copy:
+    src: "{{ browser_chrome_key_file }}"
+    dest: "{{ browser_chrome_keyring }}"
+    mode: "0644"
+
+# Written before the install, so the package's postinst finds it and adds
+# no source of its own.
+- name: Keep the Chrome package from managing its apt source
+  become: true
+  ansible.builtin.template:
+    src: google-chrome.default.j2
+    dest: /etc/default/google-chrome
+    mode: "0644"
+
+- name: Remove the apt source the Chrome package writes
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ browser_chrome_vendor_sources }}"
+
+- name: Add the Google Chrome repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: "{{ browser_chrome_source_name }}"
+    types: [deb]
+    uris: "{{ browser_chrome_repo_uri }}"
+    suites: "{{ browser_chrome_repo_suite }}"
+    components: [main]
+    signed_by: "{{ browser_chrome_keyring }}"
+    state: present

@@ -125,6 +125,11 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   never the archive's snap stub
 | README, _Firefox_
 
+| Chrome comes from Google's apt repository under a source name of its
+  own; the package's own source handling is switched off in
+  `/etc/default/google-chrome`, and its source file removed
+| README, _Google Chrome_
+
 | CLIs that ship only on npm (OpenSpec) are installed globally by the
   `nodejs` role, through `community.general.npm`, each pinned to an exact
   version
@@ -436,7 +441,7 @@ version cannot do the job, add the upstream source, see
 _Third-party apt sources_.
 
 Third-party apt sources::
-Adding one is allowed, not exceptional — five are in use already. It does need
+Adding one is allowed, not exceptional — six are in use already. It does need
 a reason written down in the role's `defaults/main.yml`: what the archive
 offers, and why that is not enough. "Newer" is not a reason on its own;
 end-of-life, or missing a capability the tool exists for, is.

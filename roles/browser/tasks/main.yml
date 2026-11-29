@@ -39,10 +39,17 @@
     dest: /etc/apt/preferences.d/mozilla.pref
     mode: "0644"
 
-# No cache_valid_time: the source above may have just been added.
-- name: Install the browser
+- name: Add the Google Chrome source
+  ansible.builtin.import_tasks: chrome.yml
+  when: browser_chrome_enabled | bool
+
+# No cache_valid_time: the sources above may have just been added.
+- name: Install the browsers
   become: true
   ansible.builtin.apt:
-    name: "{{ browser_packages }}"
+    name: >-
+      {{ browser_packages
+         + (browser_chrome_packages if browser_chrome_enabled | bool
+            else []) }}
     state: present
     update_cache: true
