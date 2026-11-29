@@ -2,12 +2,12 @@
 name = "ansible-workstation"
 version = "0.1.0"
 description = "Ansible provisioning for a personal WSL workstation"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
-    # 2.22 requires Python 3.13.  uv runs the project on the Python 3.12
-    # that the shared build container preinstalls (devcontainer and CI), so
-    # 2.21 is the newest line that runs there as well as on 26.04's 3.14.
-    "ansible-core>=2.21,<2.22",
+    # 2.22 requires Python 3.13.  .python-version picks 3.14, the system
+    # Python of Ubuntu 26.04 - the target, and the shared build container
+    # that the devcontainer and CI run in.
+    "ansible-core>=2.22,<2.23",
 ]
 
 [dependency-groups]
@@ -28,7 +28,7 @@ dev = [
 package = false
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py313"
 line-length = 80
 extend-exclude = [".venv", "roles/*/files"]
 

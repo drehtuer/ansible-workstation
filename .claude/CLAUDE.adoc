@@ -145,9 +145,10 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   `site.yml` refuses it
 | README, _Roadmap / Deferred_
 
-| `ansible-core` stays on 2.21 while uv runs the project on the build
-  container's preinstalled Python 3.12, which cannot run 2.22
-| `pyproject.toml`, README _Roadmap_
+| `ansible-core` 2.22 on Python 3.14: `.python-version` pins 26.04's
+  system Python, so uv never picks the 3.12 the build container
+  preinstalls, which cannot run 2.22
+| `pyproject.toml`, README _Current state_
 
 | `vi` and `vim` reach nvim through alternatives, never through symlinks
 | README, _neovim, and the vi/vim alternatives_
@@ -561,7 +562,7 @@ than inline.
 == Devcontainer
 
 * It runs the shared `ansible` build container from drehtuer/BuildContainers
-  (Ubuntu 26.04 with `uv`, Python 3.12, Node.js, `asciidoctor`, `kramdoc`,
+  (Ubuntu 26.04 with `uv`, Python 3.14, Node.js, `asciidoctor`, `kramdoc`,
   `gitleaks`, `gh` and the Docker CLI), pinned by digest in
   `.devcontainer/devcontainer.json`. CI's lint and site jobs and the Pages
   build use the same digest, so a red check reproduces in the devcontainer.

@@ -87,14 +87,14 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Devcontainer
 | The shared `ansible` build container (drehtuer/BuildContainers), pinned by
-  digest: `uv`, Python 3.12, Node.js, `asciidoctor`, `kramdoc`, `gitleaks`,
+  digest: `uv`, Python 3.14, Node.js, `asciidoctor`, `kramdoc`, `gitleaks`,
   `gh`, the Docker CLI. CI's lint and site jobs run in the same image.
   `~/.ssh` bind-mounted read-only.
 
 | Dependency lock
-| `uv.lock` + `requirements.txt` committed. 33 packages, `ansible-core` 2.21.6
-  — the newest line that runs on the build container's Python 3.12 as well
-  as 26.04's 3.14 — resolved against CPython 3.14. `package-lock.json` pins
+| `uv.lock` + `requirements.txt` committed. 43 packages, `ansible-core`
+  2.22.0, resolved against CPython 3.14, which `.python-version` picks
+  everywhere: the target, the devcontainer and CI. `package-lock.json` pins
   Antora separately.
 
 | Version updates
@@ -142,9 +142,10 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   reports `changed=0`, so the roles are observably idempotent. That includes
   `claude`, which runs Anthropic's installer on the first pass and finds the
   launcher on the second, and `git`, which adds GitHub's CLI repository.
-* The `ansible-core` 2.21 lock works on 26.04's Python 3.14 and on the 3.12
-  that uv uses in the build container: `invoke lint` and `invoke syntax`
-  pass on both.
+* The `ansible-core` 2.22 lock runs on 26.04's Python 3.14, which
+  `.python-version` pins, so uv takes it over the 3.12 the build container
+  preinstalls: `invoke lint` and `invoke syntax` pass, and `invoke
+  converge` reports `changed=0` on the second pass.
 * The playbook refuses Ubuntu 24.04: the release assert in `site.yml` fails
   the run before any role starts.
 * The toolset arrives, checked inside a converged container: every requested
@@ -198,11 +199,6 @@ Ordered roughly by dependency.
   repository as the CUDA toolkit; `docker run --gpus` also needs the
   runtime registered in `/etc/docker/daemon.json`, the way
   `docker_daemon_mtu` amends it (see <<docker-mtu>>).
-. *Lift the `ansible-core` cap.* The devcontainer now runs on the shared
-  build container, which is Ubuntu 26.04, but uv picks the Python 3.12 that
-  image preinstalls, and 3.12 is the one reason `ansible-core` is held below
-  2.22. Pin the project to 26.04's Python 3.14 (`.python-version`), so the
-  devcontainer, CI and the target all run it, and the cap can go.
 . *Turn off Dependabot security updates* in the repository settings, or
   the same fix arrives twice: Renovate opens security PRs as well.
 
@@ -293,8 +289,8 @@ package.
 ----
 [project]
 name = "ansible-workstation"
-requires-python = ">=3.12"
-dependencies = ["ansible-core>=2.21,<2.22"]
+requires-python = ">=3.13"
+dependencies = ["ansible-core>=2.22,<2.23"]
 
 [dependency-groups]
 dev = ["ansible-lint>=26.11", "yamllint>=1.38", "ruff>=0.17", "invoke>=3.0",
@@ -385,7 +381,7 @@ not Python, plus a consistent editor setup:
   AsciiDoc extension
 * `gitleaks`, for `invoke leaks`
 * `gh`, the GitHub CLI, from the official apt repository
-* `uv`, with Python 3.12 preinstalled; the Python toolchain itself comes from
+* `uv` and Python 3.14; the Python toolchain itself comes from
   `uv.lock`, through the shared `uv-cache` volume
 * the Docker CLI, talking to the host's daemon through its socket, for the
   containerised converge tests
@@ -1471,8 +1467,7 @@ one like any other change.
 
 | `uv.lock`
 | natively. Only the lock moves: the ranges in `pyproject.toml` are
-  decisions, and `ansible-core` is held below 2.22, which needs Python 3.13
-  — uv runs the project on the build container's 3.12
+  decisions
 
 | `package-lock.json`, GitHub Actions
 | natively
