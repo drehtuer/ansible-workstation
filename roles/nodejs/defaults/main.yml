@@ -51,3 +51,8 @@ nodejs_global_packages:
   # >= 22.20, which nodejs_major 24 satisfies.
   - name: "@fission-ai/openspec"
     version: "2.1.1"
+  # The Dev Containers CLI, `devcontainer`: what the host, Claude Code
+  # included, builds in this and other repositories' devcontainers with
+  # (`devcontainer up`, `devcontainer exec`).  Needs node >= 20.
+  - name: "@devcontainers/cli"
+    version: "0.90.0"

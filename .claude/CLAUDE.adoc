@@ -136,9 +136,9 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   `/etc/default/google-chrome`, and its source file removed
 | README, _Google Chrome_
 
-| CLIs that ship only on npm (OpenSpec) are installed globally by the
-  `nodejs` role, through `community.general.npm`, each pinned to an exact
-  version
+| CLIs that ship only on npm (OpenSpec, the Dev Containers CLI) are
+  installed globally by the `nodejs` role, through `community.general.npm`,
+  each pinned to an exact version
 | README, _Global npm tools_
 
 | Ubuntu 26.04 is the only target; 24.04 support is dropped, and
