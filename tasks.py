@@ -23,7 +23,7 @@ PLAYBOOKS = [
 ]
 # The first entry is the default target: `invoke converge` with no
 # `--ubuntu` uses it.
-UBUNTU_TARGETS = ["26.04", "24.04"]
+UBUNTU_TARGETS = ["26.04"]
 
 # requirements.txt is this command's output, never edited by hand.
 EXPORT = "uv export --no-dev --no-hashes --format requirements-txt"
@@ -34,6 +34,8 @@ CHEZMOI_DEFAULTS = ROOT / "roles" / "chezmoi" / "defaults" / "main.yml"
 CHEZMOI_RELEASES = "https://github.com/twpayne/chezmoi/releases/download"
 FONTS_DEFAULTS = ROOT / "roles" / "fonts" / "defaults" / "main.yml"
 FONTS_RELEASES = "https://github.com/ryanoasis/nerd-fonts/releases/download"
+UV_DEFAULTS = ROOT / "roles" / "python" / "defaults" / "main.yml"
+UV_RELEASES = "https://github.com/astral-sh/uv/releases/download"
 
 ANTORA_PLAYBOOK = "antora-playbook.yml"
 NODE_MODULES = ROOT / "node_modules"
@@ -288,12 +290,13 @@ def rewrite(
 def checksums(c: Context, check: bool = False) -> None:
     """Rewrite the SHA-256 pins to match the pinned release versions.
 
-    chezmoi and the Nerd Font are pinned to a version *and* a checksum.
+    chezmoi, the Nerd Font and uv are pinned to a version *and* a checksum.
     Renovate raises the version but cannot compute the checksum, so its pull
     request fails converge until this has been run on its branch.
     """
     chezmoi = pinned(CHEZMOI_DEFAULTS.read_text(), "chezmoi_version")
     fonts = pinned(FONTS_DEFAULTS.read_text(), "fonts_nerd_fonts_version")
+    uv = pinned(UV_DEFAULTS.read_text(), "python_uv_version")
     stale = rewrite(
         CHEZMOI_DEFAULTS,
         r"^(?P<head>  (?P<name>[a-z0-9]+): )(?P<sha>[0-9a-f]{64})$",
@@ -310,6 +313,13 @@ def checksums(c: Context, check: bool = False) -> None:
         r"(?P<sha>[0-9a-f]{64})$",
         release_checksums(c, f"{FONTS_RELEASES}/{fonts}/SHA-256.txt"),
         "{name}.zip",
+        check,
+    )
+    stale |= rewrite(
+        UV_DEFAULTS,
+        r"^(?P<head>  (?P<name>[a-z0-9_]+): )(?P<sha>[0-9a-f]{64})$",
+        release_checksums(c, f"{UV_RELEASES}/{uv}/sha256.sum"),
+        "uv-{name}-unknown-linux-gnu.tar.gz",
         check,
     )
     if stale and check:

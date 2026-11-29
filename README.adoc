@@ -16,8 +16,8 @@ gets, and nothing personal. Git identity, keys, shell profiles and every
 other personal setting live in a separate dotfiles repository, which chezmoi
 applies once the playbook has run — see <<public>>.
 
-Target distributions: *Ubuntu 26.04 LTS*, the default, and *Ubuntu 24.04
-LTS*, still supported.
+Target distribution: *Ubuntu 26.04 LTS*. 24.04 is no longer supported, and
+the playbook refuses to run there.
 
 [IMPORTANT]
 ====
@@ -62,22 +62,22 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Roles
 | `wsl`, `base`, `shell`, `chezmoi`, `git`, `editor`, `docker`, `fonts`,
-  `nodejs`, `claude`, `network`, `python`, `android`, `browser`, `kvm` on the
-  Linux side; `wslconfig` and `windows` on the Windows side; `wsl_compact`,
-  `wsl_update` and `wsl_shutdown` on request only. All but `windows`, whose
-  inputs are still empty, install the real toolset — see <<toolset>>.
+  `nodejs`, `claude`, `network`, `python`, `android`, `browser`, `kvm`,
+  `cuda` on the Linux side; `wslconfig` and `windows` on the Windows side;
+  `wsl_compact`, `wsl_update` and `wsl_shutdown` on request only. All but
+  `windows`, whose inputs are still empty, install the real toolset — see
+  <<toolset>>.
 
 | Personal data
 | None. Personal settings live in the dotfiles repository; `gitleaks` and
   `detect-private-key` guard against anything slipping in, see <<public>>.
 
 | Default target
-| Ubuntu 26.04. `invoke converge` uses it when `--ubuntu` is not given; 24.04
-  stays supported and in the CI matrix.
+| Ubuntu 26.04, the only one. `invoke converge` and CI converge against it;
+  24.04 support was dropped, see <<roadmap>>.
 
 | CI
-| GitHub Actions: lint job, then a converge matrix over both Ubuntu releases.
-  Green.
+| GitHub Actions: lint job, then a converge on Ubuntu 26.04. Green.
 
 | Documentation site
 | Antora, pinned in `package.json`. `invoke site` renders `README.adoc`,
@@ -91,8 +91,9 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Dependency lock
 | `uv.lock` + `requirements.txt` committed. 33 packages, `ansible-core` 2.21.6
-  — the newest line that runs on both 24.04's Python 3.12 and 26.04's 3.14 —
-  resolved against CPython 3.14. `package-lock.json` pins Antora separately.
+  — the newest line that runs on the devcontainer's Python 3.12 as well as
+  26.04's 3.14 — resolved against CPython 3.14. `package-lock.json` pins
+  Antora separately.
 
 | Version updates
 | Renovate, configured in `.github/renovate.json5`, watches every pin —
@@ -118,8 +119,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   reports `changed=0`; changing the number rewrites only that key; and with
   no file at all it writes valid JSON. The daemon restart it notifies cannot
   be exercised where systemd is not running.
-* Node comes from NodeSource and stays there: on 24.04, whose archive still
-  offers 18.19.1, and on 26.04, which offers 22.22.1, the role installs
+* Node comes from NodeSource and stays there: on 26.04, whose archive
+  offers 22.22.1, the role installs
   24.21.0 with npm 11.19.0 and `apt-cache policy` shows it held at pin
   priority 600. A second pass reports `changed=0`. Repointing `nodejs_major`
   at 22 replaces the runtime with 22.23.2, and moving it back restores
@@ -135,17 +136,27 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   start page lands on the newest release, older releases stay in the version
   selector, and an untagged repository still builds — as this one does, with
   `main` as its only version.
-* `invoke converge` passes on *both* Ubuntu 24.04 and 26.04: the second pass
+* `invoke converge` passes on Ubuntu 26.04: the second pass
   reports `changed=0`, so the roles are observably idempotent. That includes
   `claude`, which runs Anthropic's installer on the first pass and finds the
   launcher on the second, and `git`, which adds GitHub's CLI repository.
-* The `ansible-core` 2.21 lock works on both releases' own Python: `invoke
-  lint` and `invoke syntax` pass on 24.04's 3.12 and on 26.04's 3.14.
+* The `ansible-core` 2.21 lock works on 26.04's Python 3.14 and on the 3.12
+  of the devcontainer's 24.04 base: `invoke lint` and `invoke syntax` pass
+  on both.
+* The playbook refuses Ubuntu 24.04: the release assert in `site.yml` fails
+  the run before any role starts.
 * The toolset arrives, checked inside a converged container: every requested
   binary is on `PATH`, `vi` and `vim` both resolve to `/usr/bin/nvim`, neovim
   is the PPA build rather than the archive's, `docker buildx` and `docker
   compose` answer, and 18 Fira Code Nerd Font faces are registered with
   fontconfig reporting `calt on` for them.
+* CUDA and PyTorch, in a 26.04 container handed the GPU of a WSL host
+  (`/dev/dxg` and `/usr/lib/wsl`): `cuda-toolkit-13-2` comes from NVIDIA's
+  repository, `nvcc` 13.2 is on a login shell's `PATH`, a kernel it compiles
+  runs on the GPU, and torch 2.15.0 reports CUDA 13.2 and multiplies a
+  matrix on the device. `libnvidia-compute-*` has no install candidate, so
+  the archive's `nvidia-cuda-toolkit` cannot be installed. Without a GPU
+  — the converge — the role installs the same and warns.
 * Python syntax, shell syntax and YAML/JSON parsing.
 
 .What is not verified
@@ -166,6 +177,8 @@ containers, as root. Still untested:
   not the init system, and a container has no init at all
 * KVM with hardware acceleration: a container has no `/dev/kvm`, so only the
   installation and the warning for its absence are exercised
+* the `cuda` role on a WSL host itself rather than in a container that is
+  handed the GPU
 
 [#roadmap]
 == Roadmap
@@ -179,6 +192,13 @@ Ordered roughly by dependency.
 . *Fork for work.* Once the personal setup is stable, fork to the internal host
   (see <<separation>>).
 . *Pick a license.*
+. *GPU in containers.* `nvidia-container-toolkit` is in the same NVIDIA
+  repository as the CUDA toolkit; `docker run --gpus` also needs the
+  runtime registered in `/etc/docker/daemon.json`, the way
+  `docker_daemon_mtu` amends it (see <<docker-mtu>>).
+. *Move the devcontainer to 26.04.* Its base image is still
+  `ubuntu-24.04`, whose Python 3.12 is the one reason `ansible-core` is held
+  below 2.22. With the image on 26.04 the cap can go.
 . *Turn off Dependabot security updates* in the repository settings, or
   the same fix arrives twice: Renovate opens security PRs as well.
 
@@ -213,6 +233,15 @@ Ordered roughly by dependency.
 * *Dependabot version updates.* Dependabot cannot see a version inside a
   role variable or a `gem install` line, nor the Galaxy requirements;
   Renovate covers all of them from one file, see <<pins>>.
+* *Ubuntu 24.04.* Dropped: 26.04 is the current LTS and the default, and
+  a second release cost a second converge on every change. The playbook
+  now refuses to run on 24.04.
+* *CUDA from the Ubuntu archive.* Its `nvidia-cuda-toolkit` pulls in a
+  Linux driver's `libcuda`, which breaks CUDA on WSL, and its multiverse
+  carries a single minor line, where PyTorch decides the minor. NVIDIA's
+  WSL repository has neither problem, see <<cuda>>.
+* *Installing PyTorch with pip.* Every venv a role builds is built with
+  `uv`, see <<python>>.
 * *Configuring a Hyper-V switch* — a fixed subnet for WSL's NAT switch or for
   Hyper-V's Default Switch. Hyper-V is outside what this repository manages,
   and mirrored networking (see <<wslconfig>>) removes WSL's own subnet
@@ -431,16 +460,17 @@ throwaway converge tests only.
 │   ├── android/
 │   ├── browser/               <16>
 │   ├── kvm/
+│   ├── cuda/                  <17>
 │   ├── wslconfig/
 │   ├── wsl_compact/
 │   ├── wsl_update/
 │   ├── wsl_shutdown/
-│   └── windows/               <17>
+│   └── windows/               <18>
 ├── scripts/
-│   ├── install-uv.sh          <18>
-│   └── bootstrap.sh           <19>
-├── tests/                     <20>
-└── docs/                      <21>
+│   ├── install-uv.sh          <19>
+│   └── bootstrap.sh           <20>
+├── tests/                     <21>
+└── docs/                      <22>
     ├── antora.yml
     ├── extensions/
     │   ├── repository_pages.js
@@ -468,12 +498,13 @@ throwaway converge tests only.
 <14> Windows-side configuration, opt-in.
 <15> `/etc/wsl.conf`, interop, systemd, Windows path handling.
 <16> Firefox from Mozilla's apt repository, not the snap, see <<firefox>>.
-<17> Windows tasks driven through WSL interop.
-<18> Standalone `uv` installer, shared by host and devcontainer.
-<19> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
+<17> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
+<18> Windows tasks driven through WSL interop.
+<19> Standalone `uv` installer, shared by host and devcontainer.
+<20> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
      next steps.
-<20> The converge script CI runs.
-<21> The Antora component: one module, `ROOT`, unversioned.
+<21> The converge script CI runs.
+<22> The Antora component: one module, `ROOT`, unversioned.
 
 == Quick start
 
@@ -600,7 +631,7 @@ visible from where it sits.
 
 | `python`
 | `python-is-python3`, `python3-invoke`, `python3-pip`, `python3-venv`,
-  `pipx`
+  `pipx`, and `uv` from its GitHub release
 
 | `android`
 | `adb` and `fastboot`
@@ -611,24 +642,30 @@ visible from where it sits.
 | `kvm`
 | QEMU, libvirt, `virt-install`, `virt-top`, OVMF and `kvm-ok`, and
   membership in the `kvm` and `libvirt` groups
+
+| `cuda`
+| The CUDA toolkit from NVIDIA's WSL repository, at the release PyTorch is
+  built for, and PyTorch in a venv at `/opt/torch`
 |===
 
-Node is the clearest case for that second source: 24.04's archive still
-offers 18.x, a line that went end-of-life in April 2025.
+Node is the clearest case for that second source: 26.04's archive offers
+22.x, a line that goes end-of-life in April 2027 — four years before the
+release itself.
 
 The Ubuntu archive is the *default* source, not a vow. It trails upstream by
 a release or two, which is unremarkable for `jq` and fatal for a runtime that
 has gone end-of-life — so when the archive's version cannot do the job, this
 repository takes the upstream source instead — or when the archive has no
 version at all. Today that means the neovim PPA, NodeSource, GitHub's CLI
-repository and Mozilla's; the list is expected to grow.
+repository, Mozilla's and NVIDIA's CUDA repository for WSL; the list is
+expected to grow.
 
-`gh` is the case of an archive version that is maintained but frozen: 24.04
-ships 2.45.0 and 26.04 2.46.0, both from early 2024, patched for security and
-nothing else. `gh` is a client for a service that keeps changing, and the
-commands for what GitHub adds arrive only in new releases — `gh attestation`
-needs 2.49. GitHub's repository carries the current release, and an apt
-preference pins `gh` to it by origin.
+`gh` is the case of an archive version that is maintained but frozen: 26.04
+ships 2.46.0, from early 2024, patched for security and nothing else. `gh`
+is a client for a service that keeps changing, and the commands for what
+GitHub adds arrive only in new releases — `gh attestation` needs 2.49.
+GitHub's repository carries the current release, and an apt preference pins
+`gh` to it by origin.
 
 What it is not is free. Each source is a keyring to keep current, a party
 trusted to run code on this machine, and one more thing that can go missing
@@ -681,7 +718,7 @@ otherwise would be a lie. Two runs back to back are still a no-op.
 === neovim, and the vi/vim alternatives
 
 The archive's neovim trails upstream by a release or more, so it comes from
-`ppa:neovim-ppa/unstable`, which builds for both supported releases. Set
+`ppa:neovim-ppa/unstable`, which builds for 26.04. Set
 `editor_neovim_ppa: ""` to stay on the archive package instead.
 
 `vi` and `vim` are then pointed at `nvim` through *alternatives*, at priority
@@ -701,7 +738,7 @@ one command. `git_editor` defaults to `nvim` for the same reason.
 === Node.js
 
 Ubuntu freezes node at whatever was current when the release was cut and then
-never moves it: 24.04 still ships 18.x, an end-of-life line. So node comes
+never moves it: 26.04 ships 22.x, end-of-life in 2027. So node comes
 from link:https://github.com/nodesource/distributions[NodeSource], which
 publishes one apt repository per major line and keeps that line current.
 
@@ -718,7 +755,7 @@ Three details make that variable mean what it says.
 *The repository is per major line.* `node_24.x` only ever contains 24.x, so
 the `safe` upgrade in `base` keeps node current within the line and can never
 jump a major on its own. Its suite is `nodistro` rather than an Ubuntu
-codename, so one source line serves both supported releases.
+codename, so the source line names no release at all.
 
 *A changed line replaces the runtime.* `state: present` is satisfied by any
 installed node, so repointing `nodejs_major` would otherwise change the
@@ -902,7 +939,7 @@ both checksums to match, see <<pins>>.
 [#firefox]
 === Firefox
 
-The archive's `firefox` is not a browser. On 24.04 and 26.04 alike it is a
+The archive's `firefox` is not a browser. On 26.04 it is a
 transitional package, version `1:1snap1`, that pre-depends on `snapd` and
 installs the snap — which needs snapd running, puts the browser outside apt,
 and fails outright in a container. Mozilla publishes Firefox as a `.deb` in
@@ -923,7 +960,7 @@ current Windows releases have by default.
 === KVM
 
 QEMU and libvirt come from the archive; `qemu-kvm` is only a virtual package
-on both releases, so the role names `qemu-system-x86`. `virt-install` creates
+on 26.04, so the role names `qemu-system-x86`. `virt-install` creates
 VMs from the command line, `virt-top` shows what the running ones use, OVMF
 lets them boot UEFI, and `kvm-ok` says whether acceleration is available.
 
@@ -954,6 +991,81 @@ still refuses `pip install` into the system Python. `python3-invoke` puts
 `invoke` on the `PATH` for projects that keep their tasks in a `tasks.py`;
 this repository's own Invoke is still the locked one, run as
 `uv run invoke`.
+
+`uv` is installed system-wide, as `/usr/local/bin/uv` and `uvx`. Neither
+archive carries it, so it comes from its GitHub release, pinned to a version
+and a SHA-256 per architecture the way chezmoi is (see <<chezmoi>>). It is
+what a role builds a venv with — PyTorch's, see <<cuda>> — and pip is not
+used for that. A per-user `uv` that `scripts/install-uv.sh` put into
+`~/.local/bin` can stay beside it; that one updates itself.
+
+[#cuda]
+=== CUDA and PyTorch
+
+On WSL the GPU driver belongs to *Windows*. The NVIDIA driver installed
+there hands the GPU to the VM and maps its user-mode half — `libcuda.so`,
+`nvidia-smi` — into `/usr/lib/wsl/lib`. The distro needs the toolkit and no
+Linux driver at all: a Linux driver's `libcuda` shadows the one WSL provides,
+and CUDA stops working.
+
+NVIDIA builds a repository for exactly that, `wsl-ubuntu`: the toolkit, never
+a driver package, one flat suite with no codename, x86_64 only. The
+archive does not do the job. Its `nvidia-cuda-toolkit` 12.4 depends on
+`libcuda-12.4-1` and so pulls in `libnvidia-compute` — the one thing that
+must not be installed. Its multiverse carries NVIDIA's own packages,
+repackaged, but a single minor line, 13.1, and the minor is not ours to
+choose:
+
+[source,yaml]
+----
+cuda_version: "13.2"         # <1>
+cuda_torch_version: "2.15.0" # <2>
+----
+<1> The toolkit's release: `cuda-toolkit-13-2`, under `/usr/local/cuda-13.2`.
+<2> PyTorch, from PyPI, whose Linux wheel is built against CUDA 13.2.
+
+*PyTorch fixes the release.* A torch wheel is built against one CUDA
+release, and an extension compiled with `nvcc` has to match it. After
+installing torch the role reads `torch.version.cuda` and fails the run when
+it is not `cuda_version`, naming the release to set. A torch upgrade can
+therefore mean a toolkit upgrade, and the converge of a Renovate pull request
+says so. The newest toolkit is not necessarily the right one: torch 2.15.0 is
+also published for 13.4, which NVIDIA's WSL repository does not carry yet.
+
+*Toolkits install side by side.* Changing `cuda_version` installs the new
+one and leaves the old under `/usr/local/cuda-<x.y>`; remove it with apt when
+it is no longer needed. Within a release, the `safe` upgrade in `base` keeps
+the patch level current.
+
+*PyTorch lives in a venv of its own,* `/opt/torch`, built with `uv` on the
+system `python3`. Neither archive has a CUDA build, and PEP 668 keeps it out
+of the system Python. The venv is root-owned, so it holds exactly what is
+pinned; a project that needs more builds its own. The wheel brings the CUDA
+runtime libraries it needs as Python packages, so torch would run without
+the toolkit — the toolkit is for `nvcc` and for extensions.
+
+[source,bash]
+----
+/opt/torch/bin/python -c 'import torch; print(torch.cuda.is_available())'
+nvcc --version               # in a new login shell
+----
+
+*apt is told which source wins, and what never to install.*
+`/etc/apt/preferences.d/cuda.pref` pins NVIDIA's repository at 600, because
+26.04's archive carries packages of the same names, and pins the packages of
+a Linux driver — `libnvidia-compute-*`, `nvidia-driver-*`, `nvidia-utils-*`,
+`nvidia-dkms-*` — at -1, so nothing can pull one in. The role warns when
+Windows provides no `libcuda` (no NVIDIA driver, or one too old: CUDA 13
+needs r580) and when a Linux driver's `libcuda` is already installed.
+
+`/etc/profile.d/cuda.sh` appends the toolkit's `bin` to `PATH` for login
+shells. zsh does not read `/etc/profile.d`; a zsh profile in the dotfiles
+repository has to add `/usr/local/cuda-<x.y>/bin` itself. The libraries are
+found without help: the toolkit registers them with `ldconfig`.
+
+CUDA 13 no longer supports Maxwell, Pascal and Volta GPUs. Those need a 12.x
+`cuda_version` and a torch built for it. `enable_cuda: false` leaves out the
+role — about 10 GB — on a machine without an NVIDIA GPU.
 
 === The Fira Code Nerd Font
 
@@ -1125,7 +1237,7 @@ CI runs *those same tasks*. There is no CI-only command.
   `pyproject.toml`
 
 | `invoke checksums [--check]`
-| Rewrite the SHA-256 pins of chezmoi and the Nerd Font to match their
+| Rewrite the SHA-256 pins of chezmoi, the Nerd Font and uv to match their
   pinned versions; `--check` only reports
 
 | `invoke fmt`
@@ -1141,9 +1253,9 @@ CI runs *those same tasks*. There is no CI-only command.
 | `invoke apply [--tags …]`
 | Provision this machine for real; asks for the sudo password
 
-| `invoke converge [--ubuntu 24.04]`
-| Full converge + re-converge in a throwaway Ubuntu container, 26.04 unless
-  told otherwise; the second run must report `changed=0`
+| `invoke converge`
+| Full converge + re-converge in a throwaway Ubuntu 26.04 container; the
+  second run must report `changed=0`
 
 | `invoke lock`
 | Refresh `uv.lock` and re-export `requirements.txt`
@@ -1152,15 +1264,17 @@ CI runs *those same tasks*. There is no CI-only command.
 | Build the documentation site into `build/site/`
 
 | `invoke all`
-| `lint`, `syntax`, `site`, then converge on every supported Ubuntu release
+| `lint`, `syntax`, `site`, then `converge`
 |===
 
 [CAUTION]
 ====
 `invoke converge` downloads from the internet *inside a container*: the Nerd
 Font from GitHub, node from `deb.nodesource.com`, `gh` from
-`cli.github.com`, Claude Code from `claude.ai` and `downloads.claude.ai`, and
-Firefox from `packages.mozilla.org`. If those hang while the Ubuntu archive
+`cli.github.com`, Claude Code from `claude.ai` and `downloads.claude.ai`,
+Firefox from `packages.mozilla.org`, uv from GitHub, and the CUDA toolkit
+and PyTorch — several gigabytes — from `developer.download.nvidia.com` and
+PyPI. If those hang while the Ubuntu archive
 works fine, check the MTU rather than the roles:
 
 [source,bash]
@@ -1298,6 +1412,7 @@ one like any other change.
 | `uv.lock`
 | natively. Only the lock moves: the ranges in `pyproject.toml` are
   decisions, and `ansible-core` is held below 2.22, which needs Python 3.13
+  — the devcontainer's 24.04 base has 3.12
 
 | `package-lock.json`, GitHub Actions, devcontainer features, the node and
   ruby versions in the workflows
@@ -1311,7 +1426,8 @@ one like any other change.
 | `nodejs_global_packages`
 | a custom rule for the `name` / `version` line pair
 
-| `chezmoi_version`, `fonts_nerd_fonts_version`
+| `chezmoi_version`, `fonts_nerd_fonts_version`, `python_uv_version`,
+  `cuda_torch_version`
 | a `# renovate: datasource=… depName=…` comment on the line above
 
 | `gem install <name> -v <version>`
@@ -1327,7 +1443,7 @@ month. Commit subjects follow the conventional style, `chore(deps): …`.
 
 Two pins need a hand on the Renovate branch:
 
-* *A SHA-256 next to the version* — chezmoi and the Nerd Font. Renovate
+* *A SHA-256 next to the version* — chezmoi, the Nerd Font and uv. Renovate
   raises the version but cannot compute the checksum, so converge fails
   until `uv run invoke checksums` has rewritten it from the release's own
   checksums file. The pull request says so.
@@ -1335,8 +1451,12 @@ Two pins need a hand on the Renovate branch:
   the export. A bump that reaches the runtime dependencies fails
   `invoke lint` — `lock-check` — until `uv run invoke lock` has
   regenerated it. Dev-only bumps never touch it.
+* *`cuda_torch_version`* — a new torch may be built for another CUDA
+  release. Converge then fails on the role's check and names the release;
+  set `cuda_version` to it, see <<cuda>>.
 
-Left to a person on purpose: `nodejs_major`, the node LTS line, and the
+Left to a person on purpose: `nodejs_major`, the node LTS line,
+`cuda_version`, which follows torch, and the
 devcontainer's base image, whose `ubuntu-24.04` tag is not a version
 Renovate can compare.
 
@@ -1345,8 +1465,8 @@ A new pin needs Renovate to see it: a manager that reads it natively, or the
 
 === CI
 
-GitHub Actions runs a lint job and then a converge matrix over Ubuntu 26.04 and
-24.04, invoking the same tasks. Every action is pinned to a commit SHA, no
+GitHub Actions runs a lint job and then a converge on Ubuntu 26.04, invoking
+the same tasks. Every action is pinned to a commit SHA, no
 checkout keeps the token, and the only write permissions — `pages: write`
 and `id-token: write` — belong to the job that deploys the site; `zizmor`
 holds the workflows to that, see <<linters>>.

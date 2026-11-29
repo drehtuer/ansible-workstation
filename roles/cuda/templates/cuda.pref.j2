@@ -1,0 +1,14 @@
+# Managed by ansible-workstation, roles/cuda.
+#
+# 26.04's multiverse carries NVIDIA's CUDA packages under the same names, and
+# apt would otherwise pick whichever version number is higher.  Pinning by
+# origin settles it by source instead.
+Package: *
+Pin: origin {{ cuda_repo_base | urlsplit('hostname') }}
+Pin-Priority: {{ cuda_repo_pin_priority }}
+
+# On WSL the driver belongs to Windows.  A Linux driver's libcuda would
+# shadow the one in /usr/lib/wsl/lib, so apt never installs one.
+Package: {{ cuda_blocked_packages | join(' ') }}
+Pin: release *
+Pin-Priority: -1

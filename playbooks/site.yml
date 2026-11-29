@@ -17,7 +17,6 @@
       vars:
         supported_ubuntu_releases:
           - "26.04"
-          - "24.04"
       tags: [always]
 
   roles:
@@ -62,3 +61,6 @@
     - role: kvm
       tags: [kvm]
       when: enable_kvm | bool
+    - role: cuda
+      tags: [cuda]
+      when: enable_cuda | bool

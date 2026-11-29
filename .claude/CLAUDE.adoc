@@ -13,8 +13,8 @@ it.
 
 == What this repository is
 
-Ansible playbooks that provision a *personal WSL workstation* — Ubuntu 26.04,
-the default, and 24.04 — with the user's tools, shell, editors and
+Ansible playbooks that provision a *personal WSL workstation* — Ubuntu
+26.04, the only target — with the user's tools, shell, editors and
 language toolchains. An opt-in second part configures the Windows host
 through WSL interop.
 
@@ -38,7 +38,7 @@ document when this repository is reopened after a break.
 Lint and converge are both green: `ansible-lint` (production profile),
 `yamllint`, `ruff`, `shellcheck`, `actionlint`, `zizmor`,
 `editorconfig-checker`, a `gitleaks` scan of the whole history, and a
-two-pass converge on Ubuntu 24.04 and 26.04 reporting `changed=0`.
+two-pass converge on Ubuntu 26.04 reporting `changed=0`.
 
 What that does *not* cover, and what you must not claim works: the playbook has
 never run to the end on a real WSL machine. Containers run as root, so
@@ -130,9 +130,13 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   version
 | README, _Global npm tools_
 
-| `ansible-core` stays on the newest line that still runs on 24.04's Python
-  3.12 — 2.21 today; 2.22 needs 3.13
-| `pyproject.toml`
+| Ubuntu 26.04 is the only target; 24.04 support is dropped, and
+  `site.yml` refuses it
+| README, _Roadmap / Deferred_
+
+| `ansible-core` stays on 2.21 while the devcontainer is built on 24.04,
+  whose Python 3.12 cannot run 2.22
+| `pyproject.toml`, README _Roadmap_
 
 | `vi` and `vim` reach nvim through alternatives, never through symlinks
 | README, _neovim, and the vi/vim alternatives_
@@ -162,6 +166,18 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
 
 | Hyper-V switch configuration is out of scope
 | README, _Roadmap / Deferred_
+
+| CUDA comes from NVIDIA's `wsl-ubuntu` repository, pinned by origin, with
+  a Linux driver's packages pinned at -1 — never the archive's toolkit
+| README, _CUDA and PyTorch_
+
+| PyTorch fixes the CUDA release: `cuda_version` follows the torch pin, and
+  the role fails when they disagree
+| README, _CUDA and PyTorch_
+
+| Python packages a role installs go into a venv built with `uv`, never
+  pip; `uv` itself comes from the `python` role, pinned with a SHA-256
+| README, _Python_
 
 | `docker` and `fonts` are roles of their own, not additions to `base`
 | README, _What gets installed_
@@ -299,8 +315,9 @@ _Documentation_.
   a third: an apt source plus a version policy, which is more than the plain
   package list `python` is. `claude` earns its own as well: a per-user
   installer that the role runs once, then leaves to Claude Code's own
-  updater. A package that only needs installing belongs in the role that
-  owns its purpose.
+  updater. So does `cuda`: an apt source, a guard against a Linux driver,
+  and a toolkit release that a PyTorch pin dictates. A package that only
+  needs installing belongs in the role that owns its purpose.
 * Do not introduce a new package manager, dotfile manager, or abstraction layer
   without asking first.
 * Do not add a CI-only command. If CI runs it, it is an `invoke` task in
@@ -419,7 +436,7 @@ version cannot do the job, add the upstream source, see
 _Third-party apt sources_.
 
 Third-party apt sources::
-Adding one is allowed, not exceptional — four are in use already. It does need
+Adding one is allowed, not exceptional — five are in use already. It does need
 a reason written down in the role's `defaults/main.yml`: what the archive
 offers, and why that is not enough. "Newer" is not a reason on its own;
 end-of-life, or missing a capability the tool exists for, is.
@@ -450,17 +467,25 @@ that instead. Claude Code is on npm too, and is the one exception to the
 apt half: it comes from Anthropic's native installer, see _Claude Code_ in
 the README.
 
+Python venvs::
+A Python package a role installs goes into a venv of its own, built and
+filled with `uv` — `uv venv`, `uv pip install`, pinned to an exact version —
+never with pip or `ansible.builtin.pip`, and never into the system Python.
+The `uv` is the `python` role's; a role that needs it imports
+`roles/python/tasks/uv.yml`, so `--tags <role>` works on its own.
+
 Alternatives::
 When a package should take over a well-known command name, register an
 alternative rather than writing a symlink: the package manager stops fighting
 over the file and `update-alternatives --config` reverses it.
 
 Distribution support::
-Ubuntu 26.04 is the default target; 24.04 is still supported. Both must
-work. The first entry of `UBUNTU_TARGETS` in `tasks.py` is the default —
-keep 26.04 there. When they differ, branch on
-`ansible_facts.distribution_version` — never on a hardcoded codename in a URL
-without a variable behind it.
+Ubuntu 26.04 is the only target. Do not add code for another release,
+24.04 included. `UBUNTU_TARGETS` in `tasks.py`, the release assert in
+`playbooks/site.yml` and the CI converge matrix name it; should a release
+ever be added again, all three change together, and code that differs
+between releases branches on `ansible_facts.distribution_version` — never
+on a hardcoded codename in a URL without a variable behind it.
 
 Facts::
 Read facts as `ansible_facts.<name>` — `ansible_facts.env.HOME`,

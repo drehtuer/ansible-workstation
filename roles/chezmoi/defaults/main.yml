@@ -3,7 +3,7 @@
 # repository only installs it and never runs it: dotfiles are that other
 # repository's business, see README, "chezmoi".
 #
-# The Ubuntu archive does not carry chezmoi on 24.04 or 26.04, and upstream
+# The Ubuntu archive does not carry chezmoi on 26.04, and upstream
 # publishes no apt repository -- but every GitHub release has a .deb per
 # architecture.  Downloading that, pinned to a version and its SHA-256, and
 # installing it with apt keeps it a normal dpkg package that `apt remove`
