@@ -86,13 +86,15 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   per release tag. CI publishes it to GitHub Pages.
 
 | Devcontainer
-| `asciidoctor`, `gh`, `uv`, Node.js, docker-outside-of-docker; `~/.claude` and
-  `~/.ssh` bind-mounted from the host.
+| The shared `ansible` build container (drehtuer/BuildContainers), pinned by
+  digest: `uv`, Python 3.12, Node.js, `asciidoctor`, `kramdoc`, `gitleaks`,
+  `gh`, the Docker CLI. CI's lint and site jobs run in the same image.
+  `~/.ssh` bind-mounted read-only.
 
 | Dependency lock
 | `uv.lock` + `requirements.txt` committed. 33 packages, `ansible-core` 2.21.6
-  — the newest line that runs on the devcontainer's Python 3.12 as well as
-  26.04's 3.14 — resolved against CPython 3.14. `package-lock.json` pins
+  — the newest line that runs on the build container's Python 3.12 as well
+  as 26.04's 3.14 — resolved against CPython 3.14. `package-lock.json` pins
   Antora separately.
 
 | Version updates
@@ -141,8 +143,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   `claude`, which runs Anthropic's installer on the first pass and finds the
   launcher on the second, and `git`, which adds GitHub's CLI repository.
 * The `ansible-core` 2.21 lock works on 26.04's Python 3.14 and on the 3.12
-  of the devcontainer's 24.04 base: `invoke lint` and `invoke syntax` pass
-  on both.
+  that uv uses in the build container: `invoke lint` and `invoke syntax`
+  pass on both.
 * The playbook refuses Ubuntu 24.04: the release assert in `site.yml` fails
   the run before any role starts.
 * The toolset arrives, checked inside a converged container: every requested
@@ -196,9 +198,11 @@ Ordered roughly by dependency.
   repository as the CUDA toolkit; `docker run --gpus` also needs the
   runtime registered in `/etc/docker/daemon.json`, the way
   `docker_daemon_mtu` amends it (see <<docker-mtu>>).
-. *Move the devcontainer to 26.04.* Its base image is still
-  `ubuntu-24.04`, whose Python 3.12 is the one reason `ansible-core` is held
-  below 2.22. With the image on 26.04 the cap can go.
+. *Lift the `ansible-core` cap.* The devcontainer now runs on the shared
+  build container, which is Ubuntu 26.04, but uv picks the Python 3.12 that
+  image preinstalls, and 3.12 is the one reason `ansible-core` is held below
+  2.22. Pin the project to 26.04's Python 3.14 (`.python-version`), so the
+  devcontainer, CI and the target all run it, and the cap can go.
 . *Turn off Dependabot security updates* in the repository settings, or
   the same fix arrives twice: Renovate opens security PRs as well.
 
@@ -334,14 +338,16 @@ idempotent, and works both as root and as an unprivileged user. Honours
 `UV_INSTALL_DIR` (default `/usr/local/bin` as root, `~/.local/bin` otherwise)
 and `UV_VERSION`.
 +
-Three callers use it: a clean WSL distro by hand, `bootstrap.sh`, and the
-devcontainer image build. Installing `uv` the same way everywhere is the point.
+Two callers use it: a clean WSL distro by hand, and `bootstrap.sh`. In the
+devcontainer `uv` comes with the image already, so there the script finds it
+and does nothing.
 
 `scripts/bootstrap.sh`::
 Calls `install-uv.sh`, resolves `uv.lock` if it is missing, runs `uv sync`, and
 installs the Galaxy requirements. If `npm` is present it also runs `npm ci`,
 which is how the devcontainer ends up with Antora; on a bare WSL distro that
-step is skipped rather than failing.
+step is skipped rather than failing. It is the devcontainer's
+`postCreateCommand`.
 
 [source,bash]
 ----
@@ -365,8 +371,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 [#devcontainer]
 === Devcontainer
 
-Optional, and *not* the primary environment. It exists for tooling that is not
-Python, plus a consistent editor setup:
+Optional, and *not* the primary environment. It runs the shared `ansible`
+build container from
+https://github.com/drehtuer/BuildContainers[drehtuer/BuildContainers],
+pinned by digest in `.devcontainer/devcontainer.json`, for the tooling that is
+not Python, plus a consistent editor setup:
 
 * Node.js, for the Antora documentation site (see <<documentation>>). Antora
   itself is installed by `postCreateCommand`, from `package-lock.json`
@@ -374,25 +383,49 @@ Python, plus a consistent editor setup:
   site
 * `asciidoctor` (Ruby) for previewing a single file, and for the VS Code
   AsciiDoc extension
+* `gitleaks`, for `invoke leaks`
 * `gh`, the GitHub CLI, from the official apt repository
-* `uv`, installed by the same `scripts/install-uv.sh` the host uses
-* a Docker socket (docker-outside-of-docker) for the containerised converge
-  tests
+* `uv`, with Python 3.12 preinstalled; the Python toolchain itself comes from
+  `uv.lock`, through the shared `uv-cache` volume
+* the Docker CLI, talking to the host's daemon through its socket, for the
+  containerised converge tests
+
+CI's lint and site jobs and the Pages build run in the same image, at the same
+digest, so a red check reproduces here. Renovate moves the digest in the
+devcontainer and the workflows in one pull request. A missing tool is a change
+to the image, not a `Dockerfile` here.
+
+The container user is `builder`. On start the devcontainer CLI gives it the
+host user's UID, so files it writes into the checkout belong to you, and
+`sudo host-access` puts it into the Docker socket's group. It has no other
+`sudo`.
+
+The checkout is mounted at the *same path* as on the host. `invoke converge`
+hands it to the host's Docker daemon as a bind mount, and the daemon resolves
+that path on the host.
+
+Claude Code runs on the host, not in the container. It, or anything else on
+the host, builds in the devcontainer with the devcontainer CLI:
+
+[source,bash]
+----
+devcontainer up   --workspace-folder .
+devcontainer exec --workspace-folder . uv run invoke lint
+----
 
 .Host mounts
 [cols="1,1,2", options="header"]
 |===
 | Host path | Mode | Why
 
-| `~/.claude`
-| read-write
-| Claude Code state and credentials. Writable because Claude Code persists
-  session data that should survive the container.
-
 | `~/.ssh`
 | *read-only*
 | Signing and pushing need the keys; nothing in the container should ever
   modify them.
+
+| `/var/run/docker.sock`
+| read-write
+| The host's Docker daemon, for `invoke converge`.
 |===
 
 [CAUTION]
@@ -401,10 +434,6 @@ The read-only `~/.ssh` mount has one consequence: `ssh` cannot append to
 `known_hosts`, so a first connection to an unknown host fails rather than
 prompting. Accept the host key once on the WSL side, or drop `,readonly` from
 the mount in `.devcontainer/devcontainer.json` if that becomes tedious.
-
-Bind mounts preserve host UIDs. This works when the WSL user is UID 1000, which
-matches the image's `vscode` user. If your UID differs, the mounts will appear
-as owned by someone else and `updateRemoteUserUID` needs attention.
 ====
 
 [NOTE]
@@ -481,7 +510,8 @@ throwaway converge tests only.
 ----
 <1> Working agreements for Claude Code / AI assistants.
 <2> One-line stub that includes CLAUDE.adoc (Claude Code only auto-loads `.md`).
-<3> Optional: AsciiDoc rendering, `gh`, and containerised tests.
+<3> Optional: the shared build container, for docs, linting and
+    containerised tests.
 <4> `invoke` task runner — the single entry point for every check; CI calls
     these same tasks.
 <5> Python dependency manifest and `ruff` configuration, non-packaging.
@@ -501,7 +531,7 @@ throwaway converge tests only.
      the snaps, see <<firefox>> and <<chrome>>.
 <17> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
 <18> Windows tasks driven through WSL interop.
-<19> Standalone `uv` installer, shared by host and devcontainer.
+<19> Standalone `uv` installer for the host.
 <20> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
      next steps.
 <21> The converge script CI runs.
@@ -1349,19 +1379,22 @@ not stepped to a multiple of the indent.
 
 A workflow step that pins an action carries its commit SHA and release on one
 line, `uses: owner/action@<sha> # v1.2.3`, which Renovate rewrites as a whole
-and which cannot wrap. Each one that runs past 80 columns has a
-`# yamllint disable-line rule:line-length` comment on the line above; no other
-line is excused.
+and which cannot wrap; so does a job's build container,
+`image: <name>@sha256:<digest>`. Each one that runs past 80 columns has a
+`# yamllint disable-line rule:line-length` comment on the line above. In
+`.devcontainer/devcontainer.json`, where JSON cannot wrap a string, the image
+and the `workspaceMount` lines end in `// editorconfig-checker-disable-line`.
+No other line is excused.
 
 Change a value there only together with the tool that owns it; an
 `.editorconfig` that disagrees with the linters is worse than none, because it
 makes the editor and CI fight over every save.
 
-Four files are exempt, because their content is generated and their wrapping
-is not ours to choose: `uv.lock`, `requirements.txt`, `package-lock.json` and
-`.devcontainer/devcontainer-lock.json`. The apt signing keys under
-`roles/*/files/` keep trailing whitespace: they are committed exactly as
-upstream serves them, and a keyserver's armor header can end in a space.
+Three files are exempt, because their content is generated and their wrapping
+is not ours to choose: `uv.lock`, `requirements.txt` and `package-lock.json`.
+The apt signing keys under `roles/*/files/` keep trailing whitespace: they are
+committed exactly as upstream serves them, and a keyserver's armor header can
+end in a space.
 
 Most editors need a plugin to honour it. The devcontainer installs the VS Code
 extension.
@@ -1393,9 +1426,8 @@ cover:
 | the workflows' security, offline: actions pinned to a commit SHA, no
   token left in a checkout (`persist-credentials: false`), permissions
   granted per job, no dependency cache in the job that publishes the site.
-  `.github/zizmor.yml` turns off one audit, `adhoc-packages`, because
-  every package a workflow installs is pinned already — the gems to an
-  exact version Renovate raises, `gitleaks` to the archive
+  Every audit is on: the workflows install nothing outside a lock file or
+  the build container
 
 | `editorconfig-checker`
 | `.editorconfig` against every tracked file, see
@@ -1440,11 +1472,16 @@ one like any other change.
 | `uv.lock`
 | natively. Only the lock moves: the ranges in `pyproject.toml` are
   decisions, and `ansible-core` is held below 2.22, which needs Python 3.13
-  — the devcontainer's 24.04 base has 3.12
+  — uv runs the project on the build container's 3.12
 
-| `package-lock.json`, GitHub Actions, devcontainer features, the node and
-  ruby versions in the workflows
+| `package-lock.json`, GitHub Actions
 | natively
+
+| the build container (`ghcr.io/drehtuer/ansible`), pinned by digest in
+  `.devcontainer/devcontainer.json` and the workflows' `container:`
+| natively, as one `build container` pull request, without the 14-day wait:
+  BuildContainers rebuilds it weekly for Ubuntu's security updates and runs
+  it in CI first
 
 | `.pre-commit-config.yaml`
 | natively, once enabled — Renovate leaves that manager off by default.
@@ -1458,16 +1495,19 @@ one like any other change.
   `cuda_torch_version`
 | a `# renovate: datasource=… depName=…` comment on the line above
 
-| `gem install <name> -v <version>`
-| a custom rule over the workflows and the devcontainer `Dockerfile`
 |===
+
+The tools in the build container itself — `asciidoctor`, `kramdoc`,
+`gitleaks`, Node.js — are pinned and raised in BuildContainers, and arrive
+here as a new digest.
 
 Three settings shape what arrives. A release has to be *14 days old* before
 it is proposed, so a broken or withdrawn one has usually been replaced by
 then; security fixes skip that wait. Updates come *once a week*, Monday
 morning UTC, grouped — the Python toolchain, Antora, the GitHub Actions,
-the gems — and the transitive dependencies in both lock files move once a
-month. Commit subjects follow the conventional style, `chore(deps): …`.
+the build container — and the transitive dependencies in both lock files
+move once a month. Commit subjects follow the conventional style,
+`chore(deps): …`.
 
 Two pins need a hand on the Renovate branch:
 
@@ -1494,7 +1534,12 @@ A new pin needs Renovate to see it: a manager that reads it natively, or the
 === CI
 
 GitHub Actions runs a lint job and then a converge on Ubuntu 26.04, invoking
-the same tasks. Every action is pinned to a commit SHA, no
+the same tasks. Lint and the site build run in the devcontainer's image
+(`container:`, same digest), so their results reproduce locally. Converge
+runs on the runner: its target is the `ubuntu:26.04` container that
+`invoke converge` starts, which installs its own toolchain, and from inside
+a `container:` job the checkout would sit at a path the runner's Docker
+daemon cannot bind-mount. Every action is pinned to a commit SHA, no
 checkout keeps the token, and the only write permissions — `pages: write`
 and `id-token: write` — belong to the job that deploys the site; `zizmor`
 holds the workflows to that, see <<linters>>.

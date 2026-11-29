@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "Ansible provisioning for a personal WSL workstation"
 requires-python = ">=3.12"
 dependencies = [
-    # 2.22 requires Python 3.13.  The devcontainer is still built on 24.04,
-    # whose Python is 3.12, so 2.21 is the newest line that runs there as
-    # well as on 26.04's 3.14.
+    # 2.22 requires Python 3.13.  uv runs the project on the Python 3.12
+    # that the shared build container preinstalls (devcontainer and CI), so
+    # 2.21 is the newest line that runs there as well as on 26.04's 3.14.
     "ansible-core>=2.21,<2.22",
 ]
 

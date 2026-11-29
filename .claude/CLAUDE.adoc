@@ -88,8 +88,14 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
 | Devcontainer is for authoring and tests only, never for provisioning
 | README, _Devcontainer_
 
-| `scripts/install-uv.sh` is standalone and shared by host + devcontainer
+| `scripts/install-uv.sh` is standalone; the host runs it, the devcontainer
+  gets `uv` from its image
 | README, _Bootstrapping_
+
+| The devcontainer, and CI's lint and site jobs, run in the shared `ansible`
+  build container (drehtuer/BuildContainers), pinned by digest; converge
+  stays on the runner
+| README, _Devcontainer_ and _CI_
 
 | Antora builds the documentation site; `README.adoc` and `CLAUDE.adoc` are
   lent to it by an extension, never copied
@@ -139,8 +145,8 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   `site.yml` refuses it
 | README, _Roadmap / Deferred_
 
-| `ansible-core` stays on 2.21 while the devcontainer is built on 24.04,
-  whose Python 3.12 cannot run 2.22
+| `ansible-core` stays on 2.21 while uv runs the project on the build
+  container's preinstalled Python 3.12, which cannot run 2.22
 | `pyproject.toml`, README _Roadmap_
 
 | `vi` and `vim` reach nvim through alternatives, never through symlinks
@@ -337,9 +343,10 @@ _Documentation_.
   the whole playbook, nothing skipped: there is no secret to withhold.
 * A new lint tool goes into the `dev` group when it is on PyPI, so
   `uv.lock` pins it and Renovate raises it. `gitleaks` is the exception —
-  not on PyPI — and comes from the Ubuntu archive in the devcontainer and in
-  CI. `invoke lint` runs `invoke leaks`; keep `--redact` on it, so a found
-  secret is not printed into a CI log a second time.
+  not on PyPI — and comes with the shared build container (the upstream
+  release) in the devcontainer and in CI. `invoke lint` runs `invoke leaks`;
+  keep `--redact` on it, so a found secret is not printed into a CI log a
+  second time.
 
 == Workflows
 
@@ -354,9 +361,9 @@ checks rather than switching audits off:
 * The workflow-level `permissions:` is `contents: read`. A job that needs
   more names it on the job — today only the Pages deploy.
 * No dependency cache in a job that publishes something.
-* `.github/zizmor.yml` disables exactly one audit, `adhoc-packages`, with
-  the reason next to it. Disabling another needs a reason written there,
-  the same as a `ruff` per-file ignore.
+* Every `zizmor` audit is on; there is no `.github/zizmor.yml`. Disabling
+  one means adding that file with the reason next to the rule, the same as a
+  `ruff` per-file ignore.
 
 == Python environment
 
@@ -390,8 +397,8 @@ checks rather than switching audits off:
 
 * `scripts/install-uv.sh` must stay standalone: no dependency on this
   repository's layout, idempotent, and working both as root and unprivileged.
-  Three callers rely on that — a bare WSL distro, `bootstrap.sh`, and the
-  devcontainer build.
+  Two callers rely on that — a bare WSL distro and `bootstrap.sh`, which the
+  devcontainer runs as well (where `uv` is already in the image).
 * `set -euo pipefail` at the top of every script.
 * Every tracked `*.sh` passes `shellcheck`, and every workflow `run:` block
   passes it through `actionlint`. Fix the finding; a `# shellcheck disable=`
@@ -507,11 +514,14 @@ Governed by `.editorconfig`: *80 columns everywhere*, spaces only, 2 for YAML
 and JSON, 4 elsewhere, LF, final newline, no trailing whitespace. The 80-column
 cap is enforced, not advisory — `ruff`, `.yamllint` and `editorconfig-checker`
 (every file that is neither Python nor YAML) all fail the build on a long
-line. `uv.lock`, `requirements.txt`, `package-lock.json` and
-`devcontainer-lock.json` are exempt as generated files. The one other
-exception is a pinned action, `uses: owner/action@<sha> # v1.2.3`, which
-cannot wrap: when it runs long, put `# yamllint disable-line
-rule:line-length` on the line above it, and on no other kind of line.
+line. `uv.lock`, `requirements.txt` and `package-lock.json` are exempt as
+generated files. The other exceptions are pins that cannot wrap: a pinned
+action, `uses: owner/action@<sha> # v1.2.3`, and a container image pinned
+by digest, `image: <name>@sha256:<digest>`. When one runs long, put `#
+yamllint disable-line rule:line-length` on the line above it. In
+`devcontainer.json`, where JSON offers no way to wrap a string, the image and
+the `workspaceMount` lines end in `// editorconfig-checker-disable-line`.
+Nowhere else.
 +
 These values mirror `ruff`, `.yamllint`, `.gitattributes`,
 `.editorconfig-checker.json` and the pre-commit hooks — never change one side
@@ -550,11 +560,21 @@ than inline.
 
 == Devcontainer
 
-* It exists for non-Python tooling: `asciidoctor`, `gh`, and a docker socket for
-  converge tests. `uv` comes from `scripts/install-uv.sh`, the same path the
-  host uses — do not replace that with a `COPY --from` of an upstream image.
-* `~/.claude` is bind-mounted read-write, `~/.ssh` read-only. Do not make
-  `~/.ssh` writable without saying why in the same change.
+* It runs the shared `ansible` build container from drehtuer/BuildContainers
+  (Ubuntu 26.04 with `uv`, Python 3.12, Node.js, `asciidoctor`, `kramdoc`,
+  `gitleaks`, `gh` and the Docker CLI), pinned by digest in
+  `.devcontainer/devcontainer.json`. CI's lint and site jobs and the Pages
+  build use the same digest, so a red check reproduces in the devcontainer.
+  Renovate moves all of them in one pull request.
+* Tooling that is not Python belongs in that image, not in this repository:
+  there is no `.devcontainer/Dockerfile`. A missing system tool is a change
+  to BuildContainers. The user is `builder` and has no `sudo` except
+  `sudo host-access`, which joins the Docker socket's group.
+* The checkout is mounted at the same path as on the host, because
+  `invoke converge` hands it to the host's Docker daemon as a bind mount.
+* `~/.ssh` is bind-mounted read-only. Do not make it writable without saying
+  why in the same change. Claude Code runs on the host, not in here; it
+  builds through `devcontainer exec`.
 * Never write instructions implying the playbook is executed from inside the
   devcontainer against the user's machine. A container cannot provision its own
   host.

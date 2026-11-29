@@ -52,8 +52,9 @@
       groupName: 'Python toolchain',
     },
     {
-      // 2.22 needs Python 3.13, and the devcontainer's 24.04 base ships
-      // 3.12.  See CLAUDE.adoc, "Decisions already made".
+      // 2.22 needs Python 3.13, and uv runs the project on the 3.12 that
+      // the shared build container preinstalls.  See CLAUDE.adoc,
+      // "Decisions already made".
       matchPackageNames: ['ansible-core'],
       allowedVersions: '<2.22',
     },
@@ -64,10 +65,6 @@
     {
       matchManagers: ['github-actions'],
       groupName: 'GitHub Actions',
-    },
-    {
-      matchDatasources: ['rubygems'],
-      groupName: 'Ruby gems',
     },
     {
       // chezmoi tags its releases v2.74.1; chezmoi_version holds 2.74.1.
@@ -98,6 +95,18 @@ converge fails on it, set `cuda_version` in `roles/cuda/defaults/main.yml` \
 to the release it names.',
       ],
     },
+    {
+      // The shared build container (drehtuer/BuildContainers), pinned by
+      // digest in the devcontainer and in the workflows.  One PR moves all
+      // of them, so CI and the devcontainer never run different images.
+      // Not held back by the two-week wait: it is rebuilt weekly for
+      // Ubuntu's security updates, and its own CI has already run it.
+      // Last, so the GitHub Actions group above does not claim the
+      // workflows' `container:` images.
+      matchPackageNames: ['ghcr.io/drehtuer/**'],
+      groupName: 'build container',
+      minimumReleaseAge: null,
+    },
   ],
 
   customManagers: [
@@ -123,19 +132,6 @@ to the release it names.',
         '# renovate: datasource=(?<datasource>\\S+) \
 depName=(?<depName>\\S+)\\n[a-z_]+: "?(?<currentValue>[^"\\n]+)"?',
       ],
-    },
-    {
-      // gem install <name> -v <version>, in CI and the devcontainer image.
-      customType: 'regex',
-      managerFilePatterns: [
-        '/^\\.github/workflows/[^/]+\\.ya?ml$/',
-        '/^\\.devcontainer/Dockerfile$/',
-      ],
-      matchStrings: [
-        'gem install (?:--no-document )?(?<depName>[a-z0-9_-]+) \
--v (?<currentValue>[0-9][0-9.]*)',
-      ],
-      datasourceTemplate: 'rubygems',
     },
   ],
 }
