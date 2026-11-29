@@ -1,7 +1,7 @@
 ---
 galaxy_info:
   author: drehtuer
-  description: "web browser for a WSL workstation"
+  description: "web browsers for a WSL workstation"
   license: MIT
   min_ansible_version: "2.18"
   platforms:

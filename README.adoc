@@ -497,7 +497,8 @@ throwaway converge tests only.
 <13> Entry point for the Linux/WSL side.
 <14> Windows-side configuration, opt-in.
 <15> `/etc/wsl.conf`, interop, systemd, Windows path handling.
-<16> Firefox from Mozilla's apt repository, not the snap, see <<firefox>>.
+<16> Firefox and Google Chrome from their vendors' apt repositories, not
+     the snaps, see <<firefox>> and <<chrome>>.
 <17> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
 <18> Windows tasks driven through WSL interop.
 <19> Standalone `uv` installer, shared by host and devcontainer.
@@ -637,7 +638,8 @@ visible from where it sits.
 | `adb` and `fastboot`
 
 | `browser`
-| Firefox, from Mozilla's apt repository
+| Firefox, from Mozilla's apt repository, and Google Chrome, from
+  Google's
 
 | `kvm`
 | QEMU, libvirt, `virt-install`, `virt-top`, OVMF and `kvm-ok`, and
@@ -657,8 +659,8 @@ a release or two, which is unremarkable for `jq` and fatal for a runtime that
 has gone end-of-life — so when the archive's version cannot do the job, this
 repository takes the upstream source instead — or when the archive has no
 version at all. Today that means the neovim PPA, NodeSource, GitHub's CLI
-repository, Mozilla's and NVIDIA's CUDA repository for WSL; the list is
-expected to grow.
+repository, Mozilla's, Google's Chrome repository and NVIDIA's CUDA
+repository for WSL; the list is expected to grow.
 
 `gh` is the case of an archive version that is maintained but frozen: 26.04
 ships 2.46.0, from early 2024, patched for security and nothing else. `gh`
@@ -955,6 +957,31 @@ carries other Mozilla products, and they should not win by accident.
 
 Firefox draws through WSLg, so it needs WSL 2 with GUI support, which
 current Windows releases have by default.
+
+[#chrome]
+=== Google Chrome
+
+The archive has no Chrome, and its `chromium-browser` is a snap stub like
+`firefox` (`2:1snap1`). Google publishes Chrome for amd64 and arm64 in its
+own repository, `dl.google.com/linux/chrome-stable/deb`, and the `browser`
+role adds it the usual way, with the key committed under
+`roles/browser/files/`. `browser_chrome_enabled: false` leaves Chrome out.
+No pin is needed: nothing else carries `google-chrome-*`.
+
+Chrome is unusual in managing an apt source of its own. Its postinst, and a
+daily cron job, write `/etc/apt/sources.list.d/google-chrome.sources` with a
+key of their own in `/usr/share/keyrings`, and rewrite that file whenever it
+exists. Next to the role's source that is a duplicate at best; at worst the
+two disagree on `Signed-By` and apt refuses every run. So the role keeps its
+source as `google-chrome-stable.sources`, removes Google's file — whose
+header says it is not recreated once removed — and writes
+`/etc/default/google-chrome` with `repo_add_once="false"` and
+`repo_reenable_on_distupgrade="false"`, the switches both of the package's
+scripts read. That file is in place before the first install.
+
+Google signs with subkeys that expire every few years; the newest in the
+committed key runs until March 2029. Refreshing it is the command in
+`roles/browser/defaults/main.yml`. Like Firefox, Chrome draws through WSLg.
 
 [#kvm]
 === KVM
@@ -1272,7 +1299,8 @@ CI runs *those same tasks*. There is no CI-only command.
 `invoke converge` downloads from the internet *inside a container*: the Nerd
 Font from GitHub, node from `deb.nodesource.com`, `gh` from
 `cli.github.com`, Claude Code from `claude.ai` and `downloads.claude.ai`,
-Firefox from `packages.mozilla.org`, uv from GitHub, and the CUDA toolkit
+Firefox from `packages.mozilla.org`, Chrome from `dl.google.com`, uv
+from GitHub, and the CUDA toolkit
 and PyTorch — several gigabytes — from `developer.download.nvidia.com` and
 PyPI. If those hang while the Ubuntu archive
 works fine, check the MTU rather than the roles:
