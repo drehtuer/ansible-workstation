@@ -5,7 +5,7 @@
   // and the Docker CLI.  CI's lint and site jobs run in the same image, so a
   // red check reproduces here.  The digest is pinned; Renovate moves it here
   // and in the workflows together.
-  "image": "ghcr.io/drehtuer/ansible:latest@sha256:feef9232c6226d66399997bacee044c910ea53fd41a4c1a8dfba26a9d7e83a30", // editorconfig-checker-disable-line
+  "image": "ghcr.io/drehtuer/ansible:latest@sha256:6fcd280185858bf82440897ad0d55d0dfc992ea52f7573bc6f8514171a6cc50e", // editorconfig-checker-disable-line
   // builder is the image's user, remapped to the host's UID on start, so
   // files written into the checkout belong to the WSL user.
   "remoteUser": "builder",
