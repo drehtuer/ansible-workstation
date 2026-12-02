@@ -110,7 +110,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 * `ansible-lint` passes its *production* profile with zero findings (45 files).
 * `yamllint` passes.
 * `ruff check` and `ruff format --check` pass.
-* `shellcheck`, `actionlint`, `zizmor` and `editorconfig-checker` pass, and
+* `shellcheck`, `actionlint`, `zizmor` and `editorconfig-checker` pass, the
+  hygiene hooks of `.pre-commit-config.yaml` pass under `prek`, and
   `gitleaks` finds nothing in the whole history.
 * `scripts/install-uv.sh` provisions a clean Ubuntu 24.04 container end to end.
 * `invoke site` builds the documentation site without a warning, from a normal
@@ -295,7 +296,7 @@ dependencies = ["ansible-core>=2.22,<2.23"]
 [dependency-groups]
 dev = ["ansible-lint>=26.11", "yamllint>=1.38", "ruff>=0.17", "invoke>=3.0",
        "pre-commit>=4.3", "shellcheck-py>=0.11.0.1", "actionlint-py>=1.7.12.25",
-       "zizmor>=1.32.0", "editorconfig-checker>=3.11.1"]
+       "zizmor>=1.32.0", "editorconfig-checker>=3.11.1", "prek>=0.6.0"]
 
 [tool.uv]
 package = false            # <1>
@@ -1287,8 +1288,8 @@ CI runs *those same tasks*. There is no CI-only command.
 
 | `invoke lint`
 | `lock-check` and `leaks`, then `yamllint`, `ansible-lint`, `ruff check`,
-  `ruff format --check`, `shellcheck`, `actionlint`, `zizmor` and
-  `editorconfig-checker` — see <<linters>>
+  `ruff format --check`, `shellcheck`, `actionlint`, `zizmor`,
+  `editorconfig-checker` and the `prek` hygiene hooks — see <<linters>>
 
 | `invoke leaks`
 | Scan every commit for secrets with `gitleaks`; findings are redacted
@@ -1437,6 +1438,13 @@ cover:
 | `.editorconfig` against every tracked file, see
   <<whitespace>>
 
+| `prek`
+| the hygiene hooks of `.pre-commit-config.yaml` over every file, minus
+  `ruff`, `yamllint` (run above) and `no-commit-to-branch`: whitespace and
+  line endings, merge markers, case conflicts, Windows-illegal names,
+  symlinks, private keys, executable bits, YAML/JSON/TOML/XML syntax. The
+  whitespace fixers rewrite what they flag, see <<pre-commit>>
+
 | `gitleaks` (`invoke leaks`)
 | the whole git history for committed secrets — the backstop behind
   `detect-private-key`, which only sees what is being committed now
@@ -1449,6 +1457,7 @@ lint job, which checks out the full history for it. Elsewhere, install it
 with `sudo apt install gitleaks`; `invoke lint` stops with that hint if it is
 missing.
 
+[#pre-commit]
 === Pre-commit
 
 [source,bash]
@@ -1456,8 +1465,14 @@ missing.
 uv run pre-commit install
 ----
 
-Hooks: `detect-private-key`, `ruff`, `ruff-format`, `yamllint`, and the usual
-whitespace fixers. `pre-commit` itself is a dev dependency, and
+Hooks: `ruff`, `ruff-format`, `yamllint`, and from `pre-commit-hooks` the
+whitespace and line-ending fixers, `detect-private-key`, the merge-conflict,
+case-conflict, Windows-name, symlink, large-file and executable-bit checks,
+YAML/JSON/TOML/XML syntax, and `no-commit-to-branch`. The same config runs
+under link:https://prek.j178.dev[prek], also a dev dependency, which
+implements the `pre-commit-hooks` ids natively instead of fetching that
+repository: `uv run prek install` works as well, and `invoke lint` runs it
+over every file, so CI does too. `pre-commit` itself is a dev dependency, and
 the `ruff` and `yamllint` hooks call `uv run`, so they use the versions locked
 in `uv.lock` — the same ones as `invoke lint` and CI — rather than a second
 copy pinned in `.pre-commit-config.yaml`.

@@ -133,6 +133,15 @@ def lint(c: Context) -> None:
     c.run("actionlint", pty=True)
     c.run("zizmor --offline .", pty=True)
     c.run(shlex.join(["ec", *tracked(c)]), pty=True)
+    # The hygiene hooks of .pre-commit-config.yaml, through prek. ruff and
+    # yamllint ran above; no-commit-to-branch guards commits, not a lint run
+    # on main. The whitespace fixers rewrite what they flag, so a failed run
+    # leaves the fix in the working tree.
+    c.run(
+        "prek run --all-files",
+        env={"SKIP": "no-commit-to-branch,ruff,ruff-format,yamllint"},
+        pty=True,
+    )
 
 
 @task
