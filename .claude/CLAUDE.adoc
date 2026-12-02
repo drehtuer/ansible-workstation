@@ -37,7 +37,8 @@ document when this repository is reopened after a break.
 
 Lint and converge are both green: `ansible-lint` (production profile),
 `yamllint`, `ruff`, `shellcheck`, `actionlint`, `zizmor`,
-`editorconfig-checker`, a `gitleaks` scan of the whole history, and a
+`editorconfig-checker`, the `prek` hygiene hooks, a `gitleaks` scan of the
+whole history, and a
 two-pass converge on Ubuntu 26.04 reporting `changed=0`.
 
 What that does *not* cover, and what you must not claim works: the playbook has

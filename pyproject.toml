@@ -21,6 +21,7 @@ dev = [
     "actionlint-py>=1.7.12.25",
     "zizmor>=1.32.0",
     "editorconfig-checker>=3.11.1",
+    "prek>=0.6.0",
 ]
 
 [tool.uv]
