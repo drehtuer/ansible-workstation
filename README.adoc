@@ -452,6 +452,7 @@ throwaway converge tests only.
 ├── .devcontainer/             <3>
 ├── .editorconfig
 ├── .github/workflows/ci.yml
+├── .github/workflows/prek.yml
 ├── .pre-commit-config.yaml
 ├── tasks.py                   <4>
 ├── pyproject.toml             <5>
@@ -1456,8 +1457,14 @@ missing.
 uv run pre-commit install
 ----
 
-Hooks: `detect-private-key`, `ruff`, `ruff-format`, `yamllint`, and the usual
-whitespace fixers. `pre-commit` itself is a dev dependency, and
+Hooks: `ruff`, `ruff-format`, `yamllint`, and from `pre-commit-hooks` the
+whitespace and line-ending fixers, `detect-private-key`, the merge-conflict,
+case-conflict, Windows-name, symlink, large-file and executable-bit checks,
+and YAML/JSON/TOML/XML syntax. The config also runs under
+link:https://prek.j178.dev[prek] (`prek install`), which implements the
+`pre-commit-hooks` ids natively instead of fetching that repository;
+`.github/workflows/prek.yml` runs it in CI, minus the three `uv run` hooks
+that the lint job already covers. `pre-commit` itself is a dev dependency, and
 the `ruff` and `yamllint` hooks call `uv run`, so they use the versions locked
 in `uv.lock` — the same ones as `invoke lint` and CI — rather than a second
 copy pinned in `.pre-commit-config.yaml`.
@@ -1556,7 +1563,11 @@ holds the workflows to that, see <<linters>>.
 - run: uv run invoke converge --ubuntu ${{ matrix.ubuntu }}
 ----
 
-A second workflow, `.github/workflows/pages.yml`, runs the *same*
+`.github/workflows/prek.yml` runs `.pre-commit-config.yaml` over every file
+on pull requests and pushes to `main`, skipping `no-commit-to-branch` and the
+`uv run` hooks the lint job runs anyway.
+
+A further workflow, `.github/workflows/pages.yml`, runs the *same*
 `invoke site` and uploads `build/site/` to GitHub Pages — on pushes to `main`
 and on published releases. Only the upload is CI-specific; the build is not.
 

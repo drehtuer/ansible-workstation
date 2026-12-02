@@ -1,4 +1,6 @@
 ---
+# Run with prek (https://prek.j178.dev) or pre-commit; the config is valid for
+# both. CI runs it with prek in .github/workflows/prek.yml.
 repos:
   - repo: local
     hooks:
@@ -23,15 +25,43 @@ repos:
         language: system
         types: [yaml]
 
-  # Pinned by tag; Renovate's pre-commit manager raises it.  The committed
-  # apt signing keys are upstream bytes, kept as served -- a keyserver's
-  # armor header can end in a space -- so the fixers leave them alone.
+  # Pinned by tag; Renovate's pre-commit manager raises it. prek does not
+  # download this repository: it runs its own built-in implementation of
+  # every hook listed here. The committed apt signing keys are upstream
+  # bytes, kept as served -- a keyserver's armor header can end in a space --
+  # so the fixers leave them alone.
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      - id: check-merge-conflict
+      # Whitespace and line endings.
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: ^roles/[^/]+/files/.+\.asc$
       - id: end-of-file-fixer
         exclude: ^roles/[^/]+/files/.+\.asc$
-      - id: trailing-whitespace
-        exclude: ^roles/[^/]+/files/.+\.asc$
+      - id: mixed-line-ending
+
+      # Files that break checkouts, merges or Windows clones.
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-symlinks
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
+      # Secrets and scripts.
       - id: detect-private-key
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+
+      # Syntax of data files. devcontainer.json is JSONC, which check-json
+      # rejects for its comments.
+      - id: check-yaml
+      - id: check-json
+        exclude: ^\.devcontainer/devcontainer\.json$
+      - id: check-toml
+      - id: check-xml
+
+      # Changes go through a pull request. CI skips this one: it also runs on
+      # pushes to main, where it would always fail.
+      - id: no-commit-to-branch
