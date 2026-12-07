@@ -9,7 +9,7 @@ time. This file says how to report a vulnerability and what to expect back.
 disclosure, whatever its title.
 
 Use GitHub's private vulnerability reporting:
-[report a vulnerability](https://github.com/drehtuer/ansible-workstation/security/advisories/new).
+[report a vulnerability][new].
 It keeps the report private until there is a fix, and the report, the fix and
 the advisory stay in one place.
 
@@ -33,3 +33,5 @@ What helps most:
 
 Only the latest release, or `main` where there are no releases. Fixes are
 not backported.
+
+[new]: https://github.com/drehtuer/ansible-workstation/security/advisories/new
