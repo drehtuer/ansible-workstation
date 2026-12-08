@@ -244,8 +244,10 @@ a way to relax any rule below.
 === Documentation
 
 * All documentation is AsciiDoc (`.adoc`). Do not add Markdown documentation
-  files. The single exception is `.claude/CLAUDE.md`, a stub that exists only
-  because the Claude Code loader recognises `.md`.
+  files. There are two exceptions. `.claude/CLAUDE.md` is a stub that exists
+  only because the Claude Code loader recognises `.md`. `SECURITY.md` is
+  seeded by ansible-github, which looks for that name and no other; see
+  README, _Markdown pages_.
 * The site *can* render Markdown — `kramdoc` converts it during the build,
   see README, _Markdown pages_. That exists for files which have no choice
   about their format, such as GitHub's issue templates. It is not permission

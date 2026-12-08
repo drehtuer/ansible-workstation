@@ -454,6 +454,7 @@ throwaway converge tests only.
 ├── .editorconfig
 ├── .github/workflows/ci.yml
 ├── .pre-commit-config.yaml
+├── SECURITY.md
 ├── tasks.py                   <4>
 ├── pyproject.toml             <5>
 ├── uv.lock                    <6>
@@ -1810,6 +1811,13 @@ AsciiDoc is the format for documentation written *here* — that rule has not
 changed. But some files can only be Markdown: GitHub recognises its issue and
 pull-request templates in no other format, and a file that arrives from
 somewhere else rarely arrives as AsciiDoc.
+
+`SECURITY.md` is such a file. ansible-github, which manages this
+repository's GitHub settings, seeds it from a template: it creates the file
+when none exists and never touches it again. It counts only `SECURITY.md` in
+the root, in `.github/` or in `docs/` as present, so a `SECURITY.adoc` would
+leave it proposing the Markdown file on every run. The content is this
+repository's to edit; the name and the format are not.
 
 Antora reads AsciiDoc and silently drops everything else it finds in a
 `pages/` directory. `docs/extensions/markdown_pages.js` closes that gap by
