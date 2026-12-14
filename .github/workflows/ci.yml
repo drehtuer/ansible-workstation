@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       # yamllint disable-line rule:line-length
-      image: ghcr.io/drehtuer/ansible:latest@sha256:18185bfb14ce5f4d1ba51bc6756b3309f634bc8ace7229e5f3e2597c92167a6b
+      image: ghcr.io/drehtuer/ansible:latest@sha256:c7421fe6f87ae177abe0e4533614e3235d9303277777a3a330cac46c9cd41f88
     steps:
       # Full history: gitleaks scans every commit, not only the newest.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +42,7 @@ jobs:
     needs: lint
     container:
       # yamllint disable-line rule:line-length
-      image: ghcr.io/drehtuer/ansible:latest@sha256:18185bfb14ce5f4d1ba51bc6756b3309f634bc8ace7229e5f3e2597c92167a6b
+      image: ghcr.io/drehtuer/ansible:latest@sha256:c7421fe6f87ae177abe0e4533614e3235d9303277777a3a330cac46c9cd41f88
     steps:
       # Full history, so the release tags are present and this builds every
       # version the pages workflow would publish.
