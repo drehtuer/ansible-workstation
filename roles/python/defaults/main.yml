@@ -26,7 +26,7 @@ python_packages:
 # ~/.local/bin before the playbook ran; both work, and that one updates
 # itself with `uv self update`.
 # renovate: datasource=github-releases depName=astral-sh/uv
-python_uv_version: "0.13.9"
+python_uv_version: "0.13.13"
 python_uv_url: https://github.com/astral-sh/uv/releases/download
 python_uv_sha256:
   x86_64: a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5
