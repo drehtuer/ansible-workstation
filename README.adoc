@@ -1099,6 +1099,14 @@ therefore mean a toolkit upgrade, and the converge of a Renovate pull request
 says so. The newest toolkit is not necessarily the right one: torch 2.15.0 is
 also published for 13.4, which NVIDIA's WSL repository does not carry yet.
 
+*Projects built on torch depend on the release too* — ComfyUI, for one,
+and its custom nodes, which compile against the toolkit. That is why the
+toolkit stays on 13.2 although NVIDIA publishes newer releases: PyPI's
+torch 2.15.0 and 2.16.0 are both built for 13.2. PyTorch's own index has
+builds for 13.4 and 13.5, but NVIDIA's WSL repository stops at 13.3
+(December 2026). `cuda_version` moves together with `cuda_torch_version`,
+never ahead of it.
+
 *Toolkits install side by side.* Changing `cuda_version` installs the new
 one and leaves the old under `/usr/local/cuda-<x.y>`; remove it with apt when
 it is no longer needed. Within a release, the `safe` upgrade in `base` keeps
@@ -1121,7 +1129,14 @@ nvcc --version               # in a new login shell
 `/etc/apt/preferences.d/cuda.pref` pins NVIDIA's repository at 600, because
 26.04's archive carries packages of the same names, and pins the packages of
 a Linux driver — `libnvidia-compute-*`, `nvidia-driver-*`, `nvidia-utils-*`,
-`nvidia-dkms-*` — at -1, so nothing can pull one in. The role warns when
+`nvidia-dkms-*` — at -1, so nothing can pull one in. It also holds
+NVIDIA's unversioned packages — `cuda`, `cuda-toolkit`,
+`cuda-toolkit-<major>` — to `cuda_version` and refuses every other version
+of them. Those packages always depend on the newest release, so one
+installed by hand would otherwise take an upgrade to it, and a second
+toolkit with it, moving `/usr/local/cuda` away from the release torch was
+built for. The versioned `cuda-toolkit-<x>-<y>` packages are untouched and
+still install side by side. The role warns when
 Windows provides no `libcuda` (no NVIDIA driver, or one too old: CUDA 13
 needs r580) and when a Linux driver's `libcuda` is already installed.
 

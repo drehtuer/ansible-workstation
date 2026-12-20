@@ -12,3 +12,14 @@ Pin-Priority: {{ cuda_repo_pin_priority }}
 Package: {{ cuda_blocked_packages | join(' ') }}
 Pin: release *
 Pin-Priority: -1
+
+# The unversioned packages depend on NVIDIA's newest release.  They are
+# held to {{ cuda_version }}, the release PyTorch and everything built on it
+# need, and every other version of them is refused.
+Package: {{ cuda_unversioned_packages }}
+Pin: version {{ cuda_version }}.*
+Pin-Priority: {{ cuda_repo_pin_priority }}
+
+Package: {{ cuda_unversioned_packages }}
+Pin: release *
+Pin-Priority: -1

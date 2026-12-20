@@ -51,11 +51,29 @@ cuda_blocked_packages:
   - "nvidia-driver-[0-9]*"
   - "nvidia-utils-*"
 
+# NVIDIA's unversioned packages -- cuda, cuda-toolkit, cuda-toolkit-<major>
+# -- always depend on its newest release.  One installed by hand would take
+# an upgrade to that release, and a whole second toolkit with it, which
+# moves /usr/local/cuda away from the release PyTorch is built for.  The
+# preference file holds them to cuda_version and blocks every other
+# version.  The versioned packages, cuda-toolkit-13-2 and the like, stay
+# installable side by side.  An apt regular expression, matched against
+# package names.
+cuda_unversioned_packages: "/^cuda(-toolkit(-[0-9]+)?)?$/"
+
 # The toolkit's minor line.  PyTorch fixes it: a torch wheel is built
 # against one CUDA release, and extensions compiled with nvcc must match
 # it.  torch 2.15.0 on PyPI is built for 13.2.  The role reads
 # torch.version.cuda after installing torch and fails when the two differ,
 # so raising cuda_torch_version may mean raising this as well.
+#
+# Projects built on that torch depend on the release too -- ComfyUI, for
+# one, and its custom nodes, which compile against the toolkit.  That is
+# why the toolkit stays on 13.2 although NVIDIA publishes newer releases:
+# PyPI's torch 2.15.0 and 2.16.0 are both built for 13.2.  PyTorch's own
+# index has builds for 13.4 and 13.5, but NVIDIA's WSL repository stops at
+# 13.3 (December 2026).  Move this only together with cuda_torch_version,
+# never ahead of it.
 #
 # The Windows driver caps what can run: CUDA 13 needs r580 or newer.  CUDA
 # 13 also dropped Maxwell, Pascal and Volta GPUs, which need a 12.x line --
