@@ -15,9 +15,9 @@ wslconfig_powershell: >-
 # the LAN sees the machine under one address.  Needs Windows 11 22H2.
 wslconfig_networking_mode: mirrored
 
-# Forwards localhost ports from the VM to Windows.  Microsoft documents it as
-# ignored in mirrored mode, which shares localhost anyway; it is set so that
-# switching back to `nat` keeps the behaviour.
+# Forwards localhost ports from the VM to Windows.  Mirrored mode shares
+# localhost anyway, and WSL warns on every start when the key is set there,
+# so the role removes it in `mirrored` mode and writes it in every other.
 wslconfig_localhost_forwarding: true
 
 # Returns memory the VM no longer uses to Windows.  `dropCache` reclaims the

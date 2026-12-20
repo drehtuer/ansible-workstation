@@ -23,8 +23,10 @@
 
 # ini_file amends the file key by key, so anything set by hand, or through
 # the WSL Settings app, survives.  Keys are matched case-sensitively, in the
-# spelling Microsoft documents.  `mode` is meaningless on NTFS and only
-# keeps the module from guessing.
+# spelling Microsoft documents.  `mode` does not reach the NTFS ACL that
+# Windows enforces; a drvfs mount with `metadata` keeps it as WSL's own view
+# of the file.  It is owner-only, and the same in every task here, so no two
+# tasks undo each other.
 - name: Configure WSL networking
   community.general.ini_file:
     path: "{{ wslconfig_userprofile_wsl.stdout | trim }}/.wslconfig"
@@ -32,15 +34,30 @@
     option: "{{ item.option }}"
     value: "{{ item.value }}"
     no_extra_spaces: true
-    mode: "0644"
+    mode: "0600"
   loop:
     - {option: networkingMode, value: "{{ wslconfig_networking_mode }}"}
-    - option: localhostForwarding
-      value: "{{ wslconfig_localhost_forwarding | lower }}"
     - option: nestedVirtualization
       value: "{{ wslconfig_nested_virtualization | lower }}"
   loop_control:
     label: "wsl2.{{ item.option }}"
+  notify: Report .wslconfig change
+
+# In mirrored mode WSL ignores localhostForwarding and warns about it on
+# every start, so the key is removed there rather than left in place for a
+# switch back.  Every other mode gets it, so that `false` is never dropped
+# in favour of WSL's default of `true`.
+- name: Configure WSL localhost forwarding
+  community.general.ini_file:
+    path: "{{ wslconfig_userprofile_wsl.stdout | trim }}/.wslconfig"
+    section: wsl2
+    option: localhostForwarding
+    value: "{{ wslconfig_localhost_forwarding | lower }}"
+    state: >-
+      {{ 'absent' if wslconfig_networking_mode | lower == 'mirrored'
+      else 'present' }}
+    no_extra_spaces: true
+    mode: "0600"
   notify: Report .wslconfig change
 
 - name: Configure WSL memory reclaim
@@ -50,6 +67,6 @@
     option: autoMemoryReclaim
     value: "{{ wslconfig_memory_reclaim }}"
     no_extra_spaces: true
-    mode: "0644"
+    mode: "0600"
   notify: Report .wslconfig change
   tags: [memory_reclaim]
