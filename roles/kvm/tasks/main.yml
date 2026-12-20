@@ -5,6 +5,43 @@
     name: "{{ kvm_packages }}"
     state: present
 
+- name: Install the kernel libguestfs boots, without its recommendations
+  become: true
+  ansible.builtin.apt:
+    name: "{{ kvm_guestfs_kernel }}"
+    state: present
+    install_recommends: false
+
+# libguestfs copies a kernel from /boot into its appliance, and Ubuntu
+# installs those 0600.  The hook makes kernels from later updates readable
+# by the kvm group; the task below fixes the ones already there.  See
+# files/guestfs_kernel_mode.sh.  Only root runs the hook.
+- name: Install the kernel hook that keeps kernels readable for libguestfs
+  become: true
+  ansible.builtin.copy:
+    src: guestfs_kernel_mode.sh
+    dest: /etc/kernel/postinst.d/zz_kvm_guestfs
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Find the installed kernels
+  ansible.builtin.find:
+    paths: /boot
+    patterns: vmlinuz-*
+    file_type: file
+  register: kvm_kernels
+
+- name: Make the installed kernels readable for libguestfs
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    group: kvm
+    mode: "0640"
+  loop: "{{ kvm_kernels.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
 - name: Look for /dev/kvm
   ansible.builtin.stat:
     path: /dev/kvm
@@ -38,7 +75,7 @@
       role never creates one.
   when: kvm_manage_groups | bool
 
-- name: Add the user account to the kvm and libvirt groups
+- name: Add the user account to the virtualisation groups
   become: true
   ansible.builtin.user:
     name: "{{ item }}"
@@ -53,3 +90,39 @@
     name: libvirtd
     enabled: true
   when: ansible_facts.service_mgr == "systemd"
+
+# Socket activation: the daemon starts on the first request, and the socket
+# must be up for the initialisation below.
+- name: Enable the Incus socket
+  become: true
+  ansible.builtin.systemd_service:
+    name: incus.socket
+    enabled: true
+    state: started
+  when: ansible_facts.service_mgr == "systemd"
+
+# In check mode on a machine without Incus there is nothing to ask yet.
+- name: Read the Incus storage pools
+  become: true
+  ansible.builtin.command:
+    argv: [incus, storage, list, --format, csv]
+  register: kvm_incus_pools
+  changed_when: false
+  check_mode: false
+  failed_when:
+    - kvm_incus_pools.rc != 0
+    - not ansible_check_mode
+  when:
+    - ansible_facts.service_mgr == "systemd"
+    - kvm_incus_init | bool
+
+- name: Initialise Incus with a storage pool and a bridge
+  become: true
+  ansible.builtin.command:
+    argv: [incus, admin, init, --minimal]
+  changed_when: true
+  when:
+    - ansible_facts.service_mgr == "systemd"
+    - kvm_incus_init | bool
+    - kvm_incus_pools.rc == 0
+    - kvm_incus_pools.stdout | trim | length == 0

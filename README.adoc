@@ -130,8 +130,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   at 22 replaces the runtime with 22.23.2, and moving it back restores
   24.21.0 — then goes quiet again.
 * Group membership, in a container: the account that runs the playbook —
-  root, there — joins `docker`, `kvm` and `libvirt`, and a second pass
-  reports `changed=0`.
+  root, there — joins `docker`, `kvm`, `libvirt` and `incus-admin`, and a
+  second pass reports `changed=0`.
 * Markdown reaches the site: a `.md` page inside the component and a `.md`
   file lent from the repository root both render, and a missing `kramdoc`
   fails the build with a message naming the gem.
@@ -162,14 +162,32 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   matrix on the device. `libnvidia-compute-*` has no install candidate, so
   the archive's `nvidia-cuda-toolkit` cannot be installed. Without a GPU
   — the converge — the role installs the same and warns.
+* `site.yml` to the end on a real WSL host, as the login account through
+  `invoke apply`: `become` took the password from a real sudo prompt, and
+  every role ran without a failure — the WSL health checks included, and
+  the docker and libvirt services, which were already enabled. Four tasks
+  changed something: the apt cache, the upgrade, and the download and
+  unpacking of a new uv release. The `cuda` role found its toolkit and its
+  PyTorch venv in place, and PyTorch there multiplies a matrix on the GPU.
+  No second pass was run.
+* KVM with hardware acceleration, by hand on a real WSL host with an AMD
+  CPU and `nestedVirtualization=true` in `.wslconfig`: `/dev/kvm` exists,
+  an account that is not root, in `kvm`, opens it, and `kvm-ok` and
+  `virt-host-validate qemu` pass. The latter warns about the `devices`
+  cgroup, the IOMMU and SEV, which only device passthrough and encrypted
+  guests need. A QEMU guest started with `-accel kvm -cpu max` sees the
+  host's CPU model, where TCG shows its own. In a container, which has no
+  `/dev/kvm`, only the installation and the warning for its absence are
+  exercised.
 * Python syntax, shell syntax and YAML/JSON parsing.
 
 .What is not verified
-The playbook has never run to the end on a *real* WSL machine — only in
-containers, as root. Still untested:
+`site.yml` has run to the end on a *real* WSL machine once, see above;
+everything else has run only in containers, as root. Still untested:
 
-* `become` against a real sudo prompt, and group membership for an account
-  that is not root
+* group membership for an account that is not root: on the real host the
+  account already belonged to every group, so the join has only run for
+  root, in a container
 * everything in `roles/windows`, `roles/wslconfig`, `roles/wsl_compact`,
   `roles/wsl_update` and `roles/wsl_shutdown`, which need a Windows host and
   cannot run in CI at all. The distro's VHD path lookup was run by hand on a
@@ -180,14 +198,15 @@ containers, as root. Still untested:
   a second pass reported `changed=0`, while `windows`, with every input
   empty, only resolved the profile path. The shutdown, the update and the
   compaction themselves have not been run.
-* the WSL health checks run only inside WSL, so CI skips them; their
-  `wsl.exe --version` parsing was checked by hand against WSL 3.0.5
-* enabling the docker and libvirt services, which is skipped where systemd is
-  not the init system, and a container has no init at all
-* KVM with hardware acceleration: a container has no `/dev/kvm`, so only the
-  installation and the warning for its absence are exercised
-* the `cuda` role on a WSL host itself rather than in a container that is
-  handed the GPU
+* the WSL health checks in CI, which skips them, as they run only inside
+  WSL; they passed in the real run, and their `wsl.exe --version` parsing
+  was checked by hand against WSL 3.0.5
+* enabling the docker and libvirt services — on the real host both were
+  enabled already — and the Incus socket and its initialisation, all
+  skipped where systemd is not the init system, and a container has no init
+  at all
+* the `cuda` role installing on a WSL host itself: on the real host it
+  found the toolkit and the PyTorch venv already in place
 
 [#roadmap]
 == Roadmap
@@ -695,8 +714,9 @@ visible from where it sits.
   Google's
 
 | `kvm`
-| QEMU, libvirt, `virt-install`, `virt-top`, OVMF and `kvm-ok`, and
-  membership in the `kvm` and `libvirt` groups
+| QEMU, libvirt, `virt-install`, `virt-top`, OVMF and `kvm-ok`; Incus,
+  guestfs-tools and cloud-image-utils; membership in the `kvm`, `libvirt`
+  and `incus-admin` groups
 
 | `cuda`
 | The CUDA toolkit from NVIDIA's WSL repository, at the release PyTorch is
@@ -1057,15 +1077,50 @@ Windows 11, and `nestedVirtualization=true` in `.wslconfig`, which the
 installs and the role prints a warning; QEMU then falls back to TCG
 emulation, which works, slowly.
 
-The account in `workstation_user` joins `kvm`, which opens `/dev/kvm`, and
-`libvirt`, which opens the system libvirtd socket. The account is read and
-checked exactly as for `docker` (see <<per-machine>>), and membership is
-equivalent to root in the same way.
+The account in `workstation_user` joins `kvm`, which opens `/dev/kvm`,
+`libvirt`, which opens the system libvirtd socket, and `incus-admin`, which
+opens the Incus socket. The account is read and checked exactly as for
+`docker` (see <<per-machine>>), and membership in `libvirt` and
+`incus-admin` is equivalent to root in the same way.
 `kvm_manage_groups: false` opts out.
 
 libvirtd listens on a unix socket only. Its `default` network is a NAT
 bridge, `virbr0`, whose dnsmasq answers the VMs on that bridge and no other
 machine, so it stays within <<state,what this repository provisions>>.
+
+==== Building VMs from the terminal
+
+Three more tools from the archive make VMs quicker to build than
+`virt-install` and an installer ISO:
+
+* *Incus* manages VMs and containers from ready-made images:
+  `incus launch images:debian/13 vm1 --vm`, then `+incus exec vm1 -- bash+`.
+  It does not use libvirt and runs beside it, with a daemon of its own. The
+  role enables its socket and, once, runs `incus admin init --minimal`,
+  which creates a `dir` storage pool and a NAT bridge, `incusbr0`; both are
+  skipped where systemd is not running, and the initialisation is skipped as
+  soon as any storage pool exists. `kvm_incus_init: false` leaves it to you.
+  Like libvirtd, Incus listens on a unix socket only, and the dnsmasq on
+  its bridge answers only the instances on it.
+* *guestfs-tools* builds and changes disk images without booting them:
+  `virt-builder` makes one from a template, `virt-customize` installs
+  packages or files into one, `virt-cat` and `virt-edit` read and edit the
+  files of a VM that is shut down.
+* *cloud-image-utils* provides `cloud-localds`, which turns cloud-init user
+  data into a seed disk, so a distribution's cloud image boots with an
+  account and a key. `virt-install --cloud-init` does the same in one step.
+
+libguestfs does its work in a small appliance VM, which it boots from a
+kernel in `/boot`. WSL boots its own kernel from Windows and has none
+there, so the role installs `linux-image-virtual` for the appliance alone;
+WSL never boots it. It comes without its recommended packages — a
+bootloader and an initramfs generator, of no use for a kernel nothing
+boots. Ubuntu installs kernels readable by root only, which stops an account
+that is not root from using guestfs-tools. The role makes the installed
+kernels readable by the `kvm` group, `root:kvm` `0640`, and adds a hook,
+`/etc/kernel/postinst.d/zz_kvm_guestfs`, that does the same for every
+kernel a later update brings. As WSL does not run that kernel, even that
+exposes nothing of the running system.
 
 [#python]
 === Python
@@ -1477,7 +1532,8 @@ cover:
 | Tool | Checks
 
 | `shellcheck`
-| every tracked `*.sh` — `scripts/` and `tests/converge.sh`
+| every tracked `*.sh` — `scripts/`, `tests/converge.sh` and
+  `roles/kvm/files/`
 
 | `actionlint`
 | the workflows: expressions, job wiring, and every `run:` block through

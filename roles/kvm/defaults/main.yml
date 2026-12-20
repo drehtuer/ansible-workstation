@@ -11,8 +11,25 @@
 # libvirtd listens on a unix socket only.  Its `default` network is a NAT
 # bridge, virbr0, whose dnsmasq answers the VMs on it and nothing else -- it
 # serves no other machine.
+#
+# On top of libvirt, tools that make VMs quick to build from the terminal:
+#
+# - cloud-image-utils: `cloud-localds` turns cloud-init user data into a
+#   seed disk, so a distribution's cloud image boots with a user and a key.
+# - guestfs-tools: virt-builder, virt-customize, virt-cat and virt-edit
+#   build and change disk images without booting them.  libguestfs boots
+#   a small appliance for that, and it needs a kernel in /boot, which WSL
+#   does not have: linux-image-virtual provides one.  WSL never boots it.
+# - incus: VMs and containers from ready-made images with one command,
+#   `incus launch images:debian/13 vm1 --vm`.  It does not use libvirt and
+#   runs beside it: a daemon of its own, socket-activated, whose API
+#   listens on a unix socket only, and a NAT bridge, incusbr0, whose
+#   dnsmasq answers the instances on it and nothing else.
 kvm_packages:
+  - cloud-image-utils
   - cpu-checker
+  - guestfs-tools
+  - incus
   - libvirt-clients
   - libvirt-daemon-system
   - ovmf
@@ -21,11 +38,27 @@ kvm_packages:
   - virtinst
   - virt-top
 
+# The kernel libguestfs boots its appliance from.  Installed without its
+# recommended packages: they are a bootloader (grub-pc, os-prober) and an
+# initramfs generator (dracut), which a kernel WSL never boots has no use
+# for.  The kernels are made readable by the kvm group -- root:kvm 0640 --
+# because Ubuntu installs them 0600, which shuts out every other account;
+# a kernel postinst hook does the same for kernels from later updates.
+kvm_guestfs_kernel: linux-image-virtual
+
+# `incus admin init --minimal` once, where systemd runs: a `dir` storage
+# pool and the incusbr0 bridge, both called `default`.  Without them the
+# first `incus launch` fails.  Skipped as soon as any storage pool exists,
+# so a setup made by hand is left alone.
+kvm_incus_init: true
+
 # Membership in kvm opens /dev/kvm, membership in libvirt the system libvirtd
-# socket.  libvirt is equivalent to root, like docker.  The account is
+# socket, membership in incus-admin the Incus socket.  libvirt and
+# incus-admin are equivalent to root, like docker.  The account is
 # `workstation_user`, the same as in the docker role.
 kvm_manage_groups: true
 kvm_groups:
+  - incus-admin
   - kvm
   - libvirt
 kvm_users:
