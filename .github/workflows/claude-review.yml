@@ -42,6 +42,7 @@ jobs:
     outputs:
       result: ${{ steps.review.outputs.structured_output }}
       usage: ${{ steps.usage.outputs.table }}
+      run: ${{ steps.usage.outputs.run }}
     env:
       PR: ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
     steps:
@@ -176,14 +177,17 @@ jobs:
 
       # Tokens the review used, per model (subagents included), from the
       # result message of the run log. Shown in the job summary and, by the
-      # post job, at the end of the posted review. The dollar figure is
-      # what the tokens would cost at API prices; the run itself counts
-      # against the subscription.
+      # post job, at the end of the posted review and summed over all runs
+      # in the pull request description. The dollar figure is what the
+      # tokens would cost at API prices; the run itself counts against the
+      # subscription.
       - name: Token usage
         id: usage
         if: always() && steps.review.outputs.execution_file != ''
         env:
           EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           table=$(jq -r '
@@ -219,17 +223,32 @@ jobs:
             echo "${table}"
             echo "${delimiter}"
           } >> "${GITHUB_OUTPUT}"
+          # The same numbers as one line of JSON, for the running total.
+          run=$(jq -c --arg run "${RUN_KEY}" --arg sha "${HEAD_SHA:0:7}" '
+            [.[] | select(.type == "result")] | last
+            | {run: $run, sha: $sha, cost: (.total_cost_usd // 0),
+               models: ((.modelUsage // {}) | map_values({
+                 i: (.inputTokens // 0),
+                 cw: (.cacheCreationInputTokens // 0),
+                 cr: (.cacheReadInputTokens // 0),
+                 o: (.outputTokens // 0)}))}' "${EXECUTION_FILE}")
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
 
-  # The only job with write access: it posts what the review returned.
+  # The only job with write access: it posts what the review returned and
+  # adds what it cost to the pull request description.
   post:
     needs: review
-    if: needs.review.outputs.result != ''
+    if: >-
+      always()
+      && (needs.review.outputs.result != ''
+      || needs.review.outputs.run != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: write
     steps:
       - name: Post findings as one review
+        if: needs.review.outputs.result != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.review.outputs.result }}
@@ -294,3 +313,88 @@ jobs:
           jq -n --arg sha "${HEAD_SHA}" --arg body "$(summary "${extra}")" \
             '{commit_id: $sha, event: "COMMENT", body: $body}' \
             | gh api "${url}" --input - --silent
+
+      # A section at the end of the pull request description sums the tokens
+      # and the API price equivalent of every review run on the pull request.
+      # The runs are kept as JSON in an HTML comment inside the section, so
+      # each run adds itself once (a re-run of the same run replaces it).
+      - name: Add the review cost to the pull request description
+        if: needs.review.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_JSON: ${{ needs.review.outputs.run }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          url="repos/${REPO}/pulls/${NUMBER}"
+          body=$(gh api "${url}" --jq '.body // ""')
+          # The implementation cost: the Claude-Cost trailers that the
+          # local claude-commit-cost hook adds to commits.
+          commits=$(gh api "${url}/commits" --paginate \
+            --jq '.[] | {sha: .sha[:7], msg: .commit.message}' | jq -sc .)
+          new=$(jq -rn --arg body "${body}" --argjson run "${RUN_JSON}" \
+            --argjson commits "${commits}" '
+            def n: tostring
+              | if length > 3 then (.[:-3] | n) + "," + .[-3:] else . end;
+            def usd: (. * 100 | round) as $c
+              | "$\($c / 100 | floor)."
+                + ($c % 100 | tostring | if length < 2 then "0" + . else . end);
+            def sum: (.i // 0) + (.cw // 0) + (.cr // 0) + (.o // 0);
+            "<!-- claude-review-cost:start -->" as $start
+            | "<!-- claude-review-cost:end -->" as $end
+            | ($body | split($start)) as $a
+            | (if ($a | length) > 1
+               then ($a[1:] | join($start) | split($end)) as $r
+                 | {before: $a[0], inside: $r[0],
+                    after: ($r[1:] | join($end))}
+               else {before: (if $body == "" then "" else $body + "\n\n"
+                              end),
+                     inside: "", after: ""} end) as $p
+            | ((try ($p.inside
+                  | capture("<!-- claude-review-cost-data (?<d>[^\n]*) -->")
+                  | .d | fromjson) catch null) // {runs: []}) as $old
+            | ($old.runs // [] | map(select(.run != $run.run))
+               + [$run]) as $runs
+            | (reduce ($runs[].models | to_entries[]) as $e ({};
+                .[$e.key] |= {i: ((.i // 0) + ($e.value.i // 0)),
+                              cw: ((.cw // 0) + ($e.value.cw // 0)),
+                              cr: ((.cr // 0) + ($e.value.cr // 0)),
+                              o: ((.o // 0) + ($e.value.o // 0))})) as $m
+            | ($runs | map(.cost // 0) | add) as $cost
+            | ([$m[] | sum] | add // 0) as $tokens
+            | [$commits[] | . as $c | $c.msg | split("\n")[]
+                | capture("^Claude-Cost: \\$(?<usd>[0-9.]+)"
+                    + " \\((?<tok>[0-9,]+) tokens\\)")
+                | {sha: $c.sha, cost: (.usd | tonumber),
+                   tokens: (.tok | gsub(","; "") | tonumber)}] as $impl
+            | ($impl | map(.cost) | add // 0) as $icost
+            | ($impl | map(.tokens) | add // 0) as $itokens
+            | $p.before + $start + "\n"
+              + "<details><summary>Claude: \($icost + $cost | usd) at API"
+              + " prices. Implementation \($icost | usd) (\($impl | length)"
+              + " of \($commits | length) commits), review \($cost | usd)"
+              + " (\($runs | length) run(s))</summary>\n\n"
+              + "Implementation: \($itokens | n) tokens, from the"
+              + " `Claude-Cost` trailers of the commits"
+              + (if ($impl | length) > 0
+                 then ": " + ($impl | map("`\(.sha)` \(.cost | usd)")
+                   | join(", "))
+                 else "" end) + ".\n\n"
+              + "Review: \($tokens | n) tokens.\n\n"
+              + "| Model | Input | Cache write | Cache read | Output |\n"
+              + "|---|--:|--:|--:|--:|\n"
+              + ($m | to_entries | map("| \(.key) | \(.value.i | n)"
+                  + " | \(.value.cw | n) | \(.value.cr | n)"
+                  + " | \(.value.o | n) |\n") | join(""))
+              + "\nPer run: " + ($runs | map("`\(.sha)` \(.cost | usd)")
+                  | join(", ")) + "\n\n</details>\n"
+              + "<!-- claude-review-cost-data "
+              + ({runs: $runs} | tojson) + " -->\n"
+              + $end + $p.after')
+          if [ "${new}" = "${body}" ]; then
+            echo "The description is up to date."
+            exit 0
+          fi
+          jq -n --arg body "${new}" '{body: $body}' \
+            | gh api -X PATCH "${url}" --input - --silent
