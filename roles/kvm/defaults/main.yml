@@ -32,12 +32,19 @@ kvm_packages:
   - incus
   - libvirt-clients
   - libvirt-daemon-system
-  - linux-image-virtual
   - ovmf
   - qemu-system-x86
   - qemu-utils
   - virtinst
   - virt-top
+
+# The kernel libguestfs boots its appliance from.  Installed without its
+# recommended packages: they are a bootloader (grub-pc, os-prober) and an
+# initramfs generator (dracut), which a kernel WSL never boots has no use
+# for.  The kernels are made readable by the kvm group -- root:kvm 0640 --
+# because Ubuntu installs them 0600, which shuts out every other account;
+# a kernel postinst hook does the same for kernels from later updates.
+kvm_guestfs_kernel: linux-image-virtual
 
 # `incus admin init --minimal` once, where systemd runs: a `dir` storage
 # pool and the incusbr0 bridge, both called `default`.  Without them the

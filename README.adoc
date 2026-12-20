@@ -1094,7 +1094,7 @@ Three more tools from the archive make VMs quicker to build than
 `virt-install` and an installer ISO:
 
 * *Incus* manages VMs and containers from ready-made images:
-  `incus launch images:debian/13 vm1 --vm`, then `incus exec vm1 -- bash`.
+  `incus launch images:debian/13 vm1 --vm`, then `+incus exec vm1 -- bash+`.
   It does not use libvirt and runs beside it, with a daemon of its own. The
   role enables its socket and, once, runs `incus admin init --minimal`,
   which creates a `dir` storage pool and a NAT bridge, `incusbr0`; both are
@@ -1113,12 +1113,14 @@ Three more tools from the archive make VMs quicker to build than
 libguestfs does its work in a small appliance VM, which it boots from a
 kernel in `/boot`. WSL boots its own kernel from Windows and has none
 there, so the role installs `linux-image-virtual` for the appliance alone;
-WSL never boots it. Ubuntu installs kernels readable by root only, which
-stops an account that is not root from using guestfs-tools. The role makes
-the installed kernels readable and adds a hook,
+WSL never boots it. It comes without its recommended packages — a
+bootloader and an initramfs generator, of no use for a kernel nothing
+boots. Ubuntu installs kernels readable by root only, which stops an account
+that is not root from using guestfs-tools. The role makes the installed
+kernels readable by the `kvm` group, `root:kvm` `0640`, and adds a hook,
 `/etc/kernel/postinst.d/zz_kvm_guestfs`, that does the same for every
-kernel a later update brings. As WSL does not run that kernel, a readable
-copy exposes nothing of the running system.
+kernel a later update brings. As WSL does not run that kernel, even that
+exposes nothing of the running system.
 
 [#python]
 === Python
@@ -1500,7 +1502,8 @@ cover:
 | Tool | Checks
 
 | `shellcheck`
-| every tracked `*.sh` — `scripts/` and `tests/converge.sh`
+| every tracked `*.sh` — `scripts/`, `tests/converge.sh` and
+  `roles/kvm/files/`
 
 | `actionlint`
 | the workflows: expressions, job wiring, and every `run:` block through

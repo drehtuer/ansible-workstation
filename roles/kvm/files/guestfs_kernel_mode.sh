@@ -4,15 +4,17 @@
 #
 # Ubuntu installs /boot/vmlinuz-* with mode 0600.  libguestfs copies that
 # kernel into the appliance it boots, so an account that is not root cannot
-# use guestfs-tools until the file is readable.  WSL never boots this
-# kernel -- it runs its own -- so making it readable exposes nothing of the
-# running system.
+# use guestfs-tools until the file is readable.  It is made readable by the
+# kvm group only, which the account that uses KVM is in already.  WSL never
+# boots this kernel -- it runs its own -- so even that exposes nothing of
+# the running system.
 #
 # The kernel packages call every hook with the version as $1 and the image
 # path as $2.
 set -euo pipefail
 
 image="${2:-/boot/vmlinuz-${1:?kernel version missing}}"
-if [[ -f "$image" ]]; then
-    chmod 0644 "$image"
+if [[ -f "$image" ]] && getent group kvm >/dev/null; then
+    chgrp kvm "$image"
+    chmod 0640 "$image"
 fi
