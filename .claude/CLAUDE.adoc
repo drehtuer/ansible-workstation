@@ -419,6 +419,12 @@ have names, and `host_vars/` resolves by the inventory name, so a fixed one
 would give every workstation the same per-machine file. There is no SSH
 inventory, and Windows is reached through interop, not WinRM.
 
+Interpreter::
+Modules run on `/usr/bin/python3`, set as `interpreter_python` in
+`ansible.cfg`. Do not put it back to `auto` or `auto_silent`: under `uv run`
+discovery finds the venv's Python first, and modules that escalate then
+leave root-owned files in `.venv`. See README, _Two Pythons_.
+
 Idempotency::
 Every task must be safe to run repeatedly. A second run reports `changed=0`.
 Use modules, not `shell`/`command`. When a shell call is unavoidable, guard it
