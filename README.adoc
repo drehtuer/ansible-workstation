@@ -1136,7 +1136,22 @@ of them. Those packages always depend on the newest release, so one
 installed by hand would otherwise take an upgrade to it, and a second
 toolkit with it, moving `/usr/local/cuda` away from the release torch was
 built for. The versioned `cuda-toolkit-<x>-<y>` packages are untouched and
-still install side by side. The role warns when
+still install side by side.
+
+The pin prevents that move; it does not undo one that has already happened.
+apt downgrades only to a version pinned above 1000, so an unversioned
+package already on a newer release keeps it, with no candidate left, and
+`/usr/local/cuda` keeps pointing at that release. Remove the package and
+the toolkit it brought by hand. `cuda-toolkit-13-2`, which the role
+installs, stays, and `/usr/local/cuda` returns to it on its own:
+
+[source,bash]
+----
+sudo apt remove cuda-toolkit cuda-toolkit-13-3
+sudo apt autoremove                # read the list before confirming
+----
+
+The role warns when
 Windows provides no `libcuda` (no NVIDIA driver, or one too old: CUDA 13
 needs r580) and when a Linux driver's `libcuda` is already installed.
 
