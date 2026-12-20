@@ -43,9 +43,10 @@
     label: "wsl2.{{ item.option }}"
   notify: Report .wslconfig change
 
-# localhostForwarding acts only on the NAT network.  In any other mode WSL
-# warns about it on every start, so the key is removed there rather than
-# left in place for a switch back.
+# In mirrored mode WSL ignores localhostForwarding and warns about it on
+# every start, so the key is removed there rather than left in place for a
+# switch back.  Every other mode gets it, so that `false` is never dropped
+# in favour of WSL's default of `true`.
 - name: Configure WSL localhost forwarding
   community.general.ini_file:
     path: "{{ wslconfig_userprofile_wsl.stdout | trim }}/.wslconfig"
@@ -53,8 +54,8 @@
     option: localhostForwarding
     value: "{{ wslconfig_localhost_forwarding | lower }}"
     state: >-
-      {{ 'present' if wslconfig_networking_mode | lower == 'nat'
-      else 'absent' }}
+      {{ 'absent' if wslconfig_networking_mode | lower == 'mirrored'
+      else 'present' }}
     no_extra_spaces: true
     mode: "0600"
   notify: Report .wslconfig change

@@ -1253,10 +1253,10 @@ survives.
   Windows 11 22H2 or later.
 
 | `wsl2.localhostForwarding`
-| `true` in `nat` mode, removed otherwise
-| Acts only on the NAT network. Mirrored mode shares `localhost` anyway,
-  and WSL warns on every start when the key is set there, so the role
-  writes it only when `wslconfig_networking_mode` is `nat`.
+| removed in `mirrored` mode, `true` otherwise
+| Mirrored mode shares `localhost` anyway, and WSL warns on every start
+  when the key is set there, so the role removes it in that mode and
+  writes it in every other.
 
 | `wsl2.nestedVirtualization`
 | `true`
