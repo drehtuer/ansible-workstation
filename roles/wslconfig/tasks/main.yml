@@ -35,12 +35,26 @@
     mode: "0644"
   loop:
     - {option: networkingMode, value: "{{ wslconfig_networking_mode }}"}
-    - option: localhostForwarding
-      value: "{{ wslconfig_localhost_forwarding | lower }}"
     - option: nestedVirtualization
       value: "{{ wslconfig_nested_virtualization | lower }}"
   loop_control:
     label: "wsl2.{{ item.option }}"
+  notify: Report .wslconfig change
+
+# localhostForwarding acts only on the NAT network.  In any other mode WSL
+# warns about it on every start, so the key is removed there rather than
+# left in place for a switch back.
+- name: Configure WSL localhost forwarding
+  community.general.ini_file:
+    path: "{{ wslconfig_userprofile_wsl.stdout | trim }}/.wslconfig"
+    section: wsl2
+    option: localhostForwarding
+    value: "{{ wslconfig_localhost_forwarding | lower }}"
+    state: >-
+      {{ 'present' if wslconfig_networking_mode | lower == 'nat'
+      else 'absent' }}
+    no_extra_spaces: true
+    mode: "0644"
   notify: Report .wslconfig change
 
 - name: Configure WSL memory reclaim
