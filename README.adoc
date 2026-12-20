@@ -54,7 +54,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Inventory
 | One host: this machine, under its own name (`inventory/hosts.py`). No
-  vault and no per-machine files: nothing here is personal.
+  vault and no per-machine files: nothing here is personal. Modules run on
+  `/usr/bin/python3`, never on the venv's Python (see <<interpreter>>).
 
 | Playbooks
 | `playbooks/site.yml` (Linux), `playbooks/windows.yml` (opt-in) and
@@ -326,6 +327,25 @@ content is declared in `requirements.yml`. `pyproject.toml` owns *Python
 dependencies plus the `ruff` configuration*; the Ansible tools keep their own
 files.
 ====
+
+[#interpreter]
+=== Two Pythons: the controller's and the modules'
+
+Ansible itself runs from `.venv`. The modules it sends to the machine do not:
+`ansible.cfg` sets `interpreter_python = /usr/bin/python3`, the
+distribution's interpreter, which `install-uv.sh` installs.
+
+Interpreter discovery is not left to `auto`, because it takes the first
+`python3.N` on `PATH` and `uv run` puts `.venv/bin` first. Modules then ran
+on the venv's Python, as root wherever a task escalates, and the first module
+to import a package left root-owned `+__pycache__+` in `.venv` — a later
+`uv sync` that upgrades that package fails with _Permission denied_. The
+system Python is also the one that has `python3-apt` and `python3-debian`;
+under the venv's, `apt` and `deb822_repository` only worked by respawning
+themselves there.
+
+A `.venv` from before this change may still hold root-owned files. One
+`sudo chown -R "$USER": .venv` hands them back.
 
 [#bootstrap]
 === Bootstrapping
