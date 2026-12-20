@@ -174,7 +174,11 @@ containers, as root. Still untested:
   cannot run in CI at all. The distro's VHD path lookup was run by hand on a
   real WSL host and returns the right file, and a process started the way
   the shutdown is scheduled was seen to outlive the call that started it.
-  The shutdown, the update and the compaction themselves have not been run.
+  `playbooks/windows.yml` has run on a real WSL host: `wslconfig` amended
+  an existing `.wslconfig` key by key, kept a key it does not manage, and
+  a second pass reported `changed=0`, while `windows`, with every input
+  empty, only resolved the profile path. The shutdown, the update and the
+  compaction themselves have not been run.
 * the WSL health checks run only inside WSL, so CI skips them; their
   `wsl.exe --version` parsing was checked by hand against WSL 3.0.5
 * enabling the docker and libvirt services, which is skipped where systemd is

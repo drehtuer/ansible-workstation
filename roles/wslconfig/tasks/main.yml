@@ -9,6 +9,7 @@
       - "[Console]::Out.Write($env:USERPROFILE)"
   register: wslconfig_userprofile
   changed_when: false
+  check_mode: false
 
 - name: Translate the profile path into a WSL path
   ansible.builtin.command:
@@ -18,6 +19,7 @@
       - "{{ wslconfig_userprofile.stdout | trim }}"
   register: wslconfig_userprofile_wsl
   changed_when: false
+  check_mode: false
 
 # ini_file amends the file key by key, so anything set by hand, or through
 # the WSL Settings app, survives.  Keys are matched case-sensitively, in the
