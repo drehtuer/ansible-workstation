@@ -41,10 +41,15 @@ Lint and converge are both green: `ansible-lint` (production profile),
 whole history, and a
 two-pass converge on Ubuntu 26.04 reporting `changed=0`.
 
-What that does *not* cover, and what you must not claim works: the playbook has
-never run to the end on a real WSL machine. Containers run as root, so
-`become` against a real sudo prompt, group membership for an account that is
-not root, and all of `roles/windows` remain untested.
+Beyond that, `site.yml` has run to the end on a real WSL machine once, with
+`become` against a real sudo prompt, and so has `playbooks/windows.yml`;
+README _Current state_ records what each run covered.
+
+What that does *not* cover, and what you must not claim works: containers
+run as root, and the real account was already in every group, so group
+membership for an account that is not root remains untested. So do
+`wsl_compact`, `wsl_update` and `wsl_shutdown`, and `roles/windows` with
+any input to act on.
 
 == Decisions already made
 
@@ -155,7 +160,7 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
 | README, _neovim, and the vi/vim alternatives_
 
 | `docker` group membership is accepted on a single-user workstation; so are
-  `kvm` and `libvirt`
+  `kvm`, `libvirt` and `incus-admin`
 | README, _Docker_ and _KVM_
 
 | `.wslconfig` belongs to the `wslconfig` role on the Windows side, amended
@@ -195,9 +200,9 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
 | `docker` and `fonts` are roles of their own, not additions to `base`
 | README, _What gets installed_
 
-| The account that joins `docker`, `kvm` and `libvirt` is the one running the
-  playbook: `workstation_user` defaults to `ansible_facts.user_id`, overridable
-  with `-e`
+| The account that joins `docker`, `kvm`, `libvirt` and `incus-admin` is the
+  one running the playbook: `workstation_user` defaults to
+  `ansible_facts.user_id`, overridable with `-e`
 | README, _The account that joins groups_
 |===
 
