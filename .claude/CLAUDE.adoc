@@ -184,8 +184,10 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   a Linux driver's packages pinned at -1 — never the archive's toolkit
 | README, _CUDA and PyTorch_
 
-| PyTorch fixes the CUDA release: `cuda_version` follows the torch pin, and
-  the role fails when they disagree
+| PyTorch fixes the CUDA release: `cuda_version` follows the torch pin, the
+  role fails when they disagree, and an apt pin holds NVIDIA's unversioned
+  CUDA packages to that release. Projects built on torch, ComfyUI among
+  them, depend on it too
 | README, _CUDA and PyTorch_
 
 | Python packages a role installs go into a venv built with `uv`, never
