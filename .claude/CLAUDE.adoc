@@ -404,10 +404,11 @@ checks rather than switching audits off:
 * All Python — `tasks.py` and `scripts/*.py` — must pass `ruff check` and
   `ruff format --check`. Fix findings; do not add a blanket `# noqa`. If a rule
   genuinely does not fit, narrow it in `per_file_ignores` in
-  ansible-github with a comment saying why. Scripts under `.claude/skills/`
-  are exempt: ansible-github writes them for repositories that format Python
-  differently, so they carry their own file-wide `# ruff: noqa`, and
-  `ruff.toml` excludes them.
+  ansible-github with a comment saying why. The one exemption is
+  `.claude/skills/lock-resource/`: ansible-github writes its script for
+  repositories that format Python differently, so it carries a file-wide
+  `# ruff: noqa`, and `ruff.toml` excludes that directory by name. A script
+  in another skill is not exempt until ansible-github lists it there too.
 * Use type hints and a docstring on every task and helper.
 
 == Shell scripts
