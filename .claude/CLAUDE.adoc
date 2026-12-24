@@ -254,8 +254,9 @@ a way to relax any rule below.
   files. There are three exceptions. `.claude/CLAUDE.md` is a stub that exists
   only because the Claude Code loader recognises `.md`. `SECURITY.md` is
   seeded by ansible-github, which looks for that name and no other; see
-  README, _Markdown pages_. `.claude/skills/openspec-*/SKILL.md` are managed
-  by ansible-github, which overwrites them: change them there, never here.
+  README, _Markdown pages_. `.claude/skills/*/SKILL.md` have the
+  name and format the Claude Code skill loader requires; ansible-github
+  manages them and overwrites them: change them there, never here.
 * The site *can* render Markdown — `kramdoc` converts it during the build,
   see README, _Markdown pages_. That exists for files which have no choice
   about their format, such as GitHub's issue templates. It is not permission
@@ -403,7 +404,11 @@ checks rather than switching audits off:
 * All Python — `tasks.py` and `scripts/*.py` — must pass `ruff check` and
   `ruff format --check`. Fix findings; do not add a blanket `# noqa`. If a rule
   genuinely does not fit, narrow it in `per_file_ignores` in
-  ansible-github with a comment saying why.
+  ansible-github with a comment saying why. The one exemption is
+  `.claude/skills/lock-resource/`: ansible-github writes its script for
+  repositories that format Python differently, so it carries a file-wide
+  `# ruff: noqa`, and `ruff.toml` excludes that directory by name. A script
+  in another skill is not exempt until ansible-github lists it there too.
 * Use type hints and a docstring on every task and helper.
 
 == Shell scripts

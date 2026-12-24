@@ -1,0 +1,5 @@
+# Shared resources that only one agent may use at a time.
+# One per line: <name> <description>. Names: lower case letters, digits, "-".
+# The lock file of a resource is /tmp/<name>-in-use.
+# Managed by ansible-github; changes made in other repositories are overwritten.
+android-pixel10a  Physical Google Pixel 10a phone, used through adb (USB or Wi-Fi debugging)
