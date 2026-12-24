@@ -499,23 +499,24 @@ throwaway converge tests only.
 ├── SECURITY.md
 ├── tasks.py                   <4>
 ├── pyproject.toml             <5>
-├── uv.lock                    <6>
-├── requirements.txt           <7>
-├── requirements.yml           <8>
-├── antora-playbook.yml        <9>
-├── package.json               <10>
+├── ruff.toml                  <6>
+├── uv.lock                    <7>
+├── requirements.txt           <8>
+├── requirements.yml           <9>
+├── antora-playbook.yml        <10>
+├── package.json               <11>
 ├── package-lock.json
 ├── ansible.cfg
 ├── inventory/
-│   ├── hosts.py               <11>
+│   ├── hosts.py               <12>
 │   └── group_vars/all/
-│       └── vars.yml           <12>
+│       └── vars.yml           <13>
 ├── playbooks/
-│   ├── site.yml               <13>
-│   ├── windows.yml            <14>
+│   ├── site.yml               <14>
+│   ├── windows.yml            <15>
 │   └── maintenance.yml
 ├── roles/
-│   ├── wsl/                   <15>
+│   ├── wsl/                   <16>
 │   ├── base/
 │   ├── shell/
 │   ├── git/
@@ -528,19 +529,19 @@ throwaway converge tests only.
 │   ├── network/
 │   ├── python/
 │   ├── android/
-│   ├── browser/               <16>
+│   ├── browser/               <17>
 │   ├── kvm/
-│   ├── cuda/                  <17>
+│   ├── cuda/                  <18>
 │   ├── wslconfig/
 │   ├── wsl_compact/
 │   ├── wsl_update/
 │   ├── wsl_shutdown/
-│   └── windows/               <18>
+│   └── windows/               <19>
 ├── scripts/
-│   ├── install-uv.sh          <19>
-│   └── bootstrap.sh           <20>
-├── tests/                     <21>
-└── docs/                      <22>
+│   ├── install-uv.sh          <20>
+│   └── bootstrap.sh           <21>
+├── tests/                     <22>
+└── docs/                      <23>
     ├── antora.yml
     ├── extensions/
     │   ├── repository_pages.js
@@ -556,27 +557,28 @@ throwaway converge tests only.
 <4> `invoke` task runner — the single entry point for every check; CI calls
     these same tasks.
 <5> Python dependency manifest, non-packaging.
-<6> Pins the full transitive tree; regenerate with `invoke lock`.
-<7> Exported from `uv.lock` for `uv`-less bootstrap and for the converge
+<6> `ruff` configuration, written by ansible-github: change it there.
+<7> Pins the full transitive tree; regenerate with `invoke lock`.
+<8> Exported from `uv.lock` for `uv`-less bootstrap and for the converge
     container.
-<8> Ansible Galaxy collections and roles — unrelated to Python deps.
-<9> Antora site definition, see <<documentation>>.
-<10> Pins Antora. It is a documentation dependency; nothing the playbooks
+<9> Ansible Galaxy collections and roles — unrelated to Python deps.
+<10> Antora site definition, see <<documentation>>.
+<11> Pins Antora. It is a documentation dependency; nothing the playbooks
      install needs Node.
-<11> Reports one host — this machine, by name — with `connection: local`.
-<12> Repository-wide choices: which roles run, which account joins groups.
-<13> Entry point for the Linux/WSL side.
-<14> Windows-side configuration, opt-in.
-<15> `/etc/wsl.conf`, interop, systemd, Windows path handling.
-<16> Firefox and Google Chrome from their vendors' apt repositories, not
+<12> Reports one host — this machine, by name — with `connection: local`.
+<13> Repository-wide choices: which roles run, which account joins groups.
+<14> Entry point for the Linux/WSL side.
+<15> Windows-side configuration, opt-in.
+<16> `/etc/wsl.conf`, interop, systemd, Windows path handling.
+<17> Firefox and Google Chrome from their vendors' apt repositories, not
      the snaps, see <<firefox>> and <<chrome>>.
-<17> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
-<18> Windows tasks driven through WSL interop.
-<19> Standalone `uv` installer for the host.
-<20> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
+<18> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
+<19> Windows tasks driven through WSL interop.
+<20> Standalone `uv` installer for the host.
+<21> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
      next steps.
-<21> The converge script CI runs.
-<22> The Antora component: one module, `ROOT`, unversioned.
+<22> The converge script CI runs.
+<23> The Antora component: one module, `ROOT`, unversioned.
 
 == Quick start
 
@@ -1507,8 +1509,9 @@ makes the editor and CI fight over every save.
 
 Three files are exempt, because their content is generated and their wrapping
 is not ours to choose: `uv.lock`, `requirements.txt` and `package-lock.json`.
-So are the OpenSpec skills, `.claude/skills/openspec-*/SKILL.md`: ansible-github
-writes them and overwrites any change made here.
+So are the skills under `.claude/skills/`: ansible-github writes them and
+overwrites any change made here. The vendored templates (`*.hbs`) are exempt
+too.
 The apt signing keys under `roles/*/files/` keep trailing whitespace: they are
 committed exactly as upstream serves them, and a keyserver's armor header can
 end in a space.
