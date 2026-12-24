@@ -1,18 +1,18 @@
 ---
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
 profile: production
 
 exclude_paths:
   - .venv/
   - .ansible/
   - .github/
+  - .pre-commit-config.yaml
   - node_modules/
   - build/
-
-# Despite the name, antora-playbook.yml is not an Ansible playbook -- it
-# configures the documentation site.  Without this, ansible-lint tries to
-# parse it as a list of plays and fails.
-kinds:
-  - yaml: "antora-playbook.yml"
+  - openspec/
+  - antora-playbook.yml
 
 warn_list:
   - experimental
