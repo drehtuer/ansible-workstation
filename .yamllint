@@ -1,17 +1,24 @@
 ---
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
 extends: default
 
 rules:
   line-length:
     max: 80
+  # GitHub Actions' `on:` key is not a boolean.
   truthy:
     allowed-values: ["true", "false"]
+    check-keys: false
+  document-start: disable
+  # What ansible-lint insists on; it reads this file.
   comments:
     min-spaces-from-content: 1
-  # ansible-lint rejects a custom yamllint config that leaves this enabled.
   comments-indentation: false
   braces:
     max-spaces-inside: 1
+  # A bare 0644 is not the file mode it looks like.
   octal-values:
     forbid-implicit-octal: true
     forbid-explicit-octal: true
@@ -21,3 +28,10 @@ ignore: |
   .ansible/
   node_modules/
   build/
+  # Written by ansible-github.
+  .pre-commit-config.yaml
+  .github/workflows/betterleaks.yml
+  .github/workflows/claude-review.yml
+  .github/workflows/dependency-review.yml
+  .github/workflows/docs-check.yml
+  .github/workflows/prek.yml
