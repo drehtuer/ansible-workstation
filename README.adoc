@@ -1507,6 +1507,8 @@ makes the editor and CI fight over every save.
 
 Three files are exempt, because their content is generated and their wrapping
 is not ours to choose: `uv.lock`, `requirements.txt` and `package-lock.json`.
+So are the OpenSpec skills, `.claude/skills/openspec-*/SKILL.md`: ansible-github
+writes them and overwrites any change made here.
 The apt signing keys under `roles/*/files/` keep trailing whitespace: they are
 committed exactly as upstream serves them, and a keyserver's armor header can
 end in a space.
