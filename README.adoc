@@ -1501,7 +1501,7 @@ and which cannot wrap; so does a job's build container,
 `# yamllint disable-line rule:line-length` comment on the line above. In
 `.devcontainer/devcontainer.json`, where JSON cannot wrap a string, the image
 and the `workspaceMount` lines end in `// editorconfig-checker-disable-line`.
-No other line is excused.
+No other line is excused in the files that are checked.
 
 Change a value there only together with the tool that owns it; an
 `.editorconfig` that disagrees with the linters is worse than none, because it
@@ -1510,8 +1510,9 @@ makes the editor and CI fight over every save.
 Three files are exempt, because their content is generated and their wrapping
 is not ours to choose: `uv.lock`, `requirements.txt` and `package-lock.json`.
 So are the skills under `.claude/skills/`: ansible-github writes them and
-overwrites any change made here. The vendored templates (`*.hbs`) are exempt
-too.
+overwrites any change made here. For the same reason `.yamllint` ignores the
+workflows ansible-github writes and `.pre-commit-config.yaml`. The vendored
+templates (`*.hbs`) are exempt too.
 The apt signing keys under `roles/*/files/` keep trailing whitespace: they are
 committed exactly as upstream serves them, and a keyserver's armor header can
 end in a space.

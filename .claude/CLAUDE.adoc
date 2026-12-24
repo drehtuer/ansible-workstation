@@ -535,8 +535,9 @@ whitespace. The cap is enforced, not advisory — `ruff`, `.yamllint` and
 `editorconfig-checker`
 (every file but YAML) all fail the build on a long
 line. `uv.lock`, `requirements.txt` and `package-lock.json` are exempt as
-generated files, vendored `*.hbs` as copies, and `.claude/skills/` because
-ansible-github overwrites it. The other exceptions are pins that cannot
+generated files, vendored `*.hbs` as copies, and `.claude/skills/`,
+`.pre-commit-config.yaml` and the workflows listed in `.yamllint` because
+ansible-github overwrites them. The other exceptions are pins that cannot
 wrap: a pinned action, `uses: owner/action@<sha> # v1.2.3`, and a container
 image pinned by digest, `image: <name>@sha256:<digest>`. When one runs
 long, put `# yamllint disable-line rule:line-length` on the line above it. In
