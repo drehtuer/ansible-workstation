@@ -59,9 +59,7 @@ def lock(c: Context) -> None:
 def requirement_lines(text: str) -> list[str]:
     """Return the requirement lines of an exported file, comments dropped."""
     return [
-        line
-        for line in text.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
+        line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")
     ]
 
 
@@ -213,8 +211,7 @@ def converge(c: Context, ubuntu: str = UBUNTU_TARGETS[0]) -> None:
     # Mounted read-only: the script copies the repository aside and works
     # there, so a converge can never write back into the checkout.
     c.run(
-        f"docker run --rm -v {ROOT}:/repo:ro -w /repo ubuntu:{ubuntu} "
-        "bash /repo/tests/converge.sh",
+        f"docker run --rm -v {ROOT}:/repo:ro -w /repo ubuntu:{ubuntu} bash /repo/tests/converge.sh",
         pty=True,
     )
 
@@ -229,8 +226,7 @@ def site(c: Context, fetch: bool = False) -> None:
     """
     if shutil.which("npm") is None:
         raise Exit(
-            "npm is required to build the site "
-            "(Node.js; preinstalled in the devcontainer)",
+            "npm is required to build the site (Node.js; preinstalled in the devcontainer)",
             code=2,
         )
     if not NODE_MODULES.is_dir():
@@ -269,9 +265,7 @@ def release_checksums(c: Context, url: str) -> dict[str, str]:
     return sums
 
 
-def rewrite(
-    path: Path, pattern: str, sums: dict[str, str], key: str, check: bool
-) -> bool:
+def rewrite(path: Path, pattern: str, sums: dict[str, str], key: str, check: bool) -> bool:
     """Point every SHA-256 that ``pattern`` finds at its released value.
 
     ``pattern`` captures the text before the checksum as ``head``, the

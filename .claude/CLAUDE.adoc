@@ -66,7 +66,7 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
 | `uv` + `pyproject.toml`, non-packaging (`package = false`)
 | README, _Python project layout_
 
-| `ruff` for all Python, configured in `pyproject.toml`
+| `ruff` for all Python, configured in `ruff.toml`
 | README, _Python code quality_
 
 | Work/private separated by *forking*, not by profiles or branches
@@ -382,7 +382,7 @@ checks rather than switching audits off:
   `uv.lock`. Never install into the system Python — Ubuntu 24.04+ refuses it
   under PEP 668 anyway.
 * Run Ansible as `uv run ansible-playbook …`, or with `.venv` activated.
-* `pyproject.toml` declares Python dependencies and the `ruff` configuration.
+* `pyproject.toml` declares Python dependencies.
   `ansible-core` is a runtime dependency; `ansible-lint`, `yamllint`, `ruff` and
   `invoke` belong to the `dev` dependency group.
 * Galaxy collections belong in `requirements.yml`, never in `pyproject.toml`.
@@ -397,11 +397,12 @@ checks rather than switching audits off:
   needs `invoke checksums` to know how to refresh it.
 * Ansible tool configuration is not consolidated into `pyproject.toml` —
   `ansible-lint` reads `.ansible-lint`, `yamllint` reads `.yamllint`. Leave them
-  there. Only `ruff` is configured in `pyproject.toml`.
+  there. `ruff` reads `ruff.toml`. All three, `.editorconfig` and
+  `.pre-commit-config.yaml` are written by ansible-github; change them there.
 * All Python — `tasks.py` and `scripts/*.py` — must pass `ruff check` and
   `ruff format --check`. Fix findings; do not add a blanket `# noqa`. If a rule
-  genuinely does not fit, narrow it in `[tool.ruff.lint.per-file-ignores]`
-  with a comment saying why.
+  genuinely does not fit, narrow it in `per_file_ignores` in
+  ansible-github with a comment saying why.
 * Use type hints and a docstring on every task and helper.
 
 == Shell scripts
@@ -527,9 +528,10 @@ Booleans and quoting::
 `true`/`false` lowercase; quote file modes as strings (`"0644"`).
 
 Whitespace::
-Governed by `.editorconfig`: *80 columns everywhere*, spaces only, 2 for YAML
-and JSON, 4 elsewhere, LF, final newline, no trailing whitespace. The 80-column
-cap is enforced, not advisory — `ruff`, `.yamllint` and `editorconfig-checker`
+Governed by `.editorconfig`: *80 columns, 100 in Python*, spaces only, 2 for
+YAML, JSON and AsciiDoc, 4 elsewhere, LF, final newline, no trailing
+whitespace. The cap is enforced, not advisory — `ruff`, `.yamllint` and
+`editorconfig-checker`
 (every file that is neither Python nor YAML) all fail the build on a long
 line. `uv.lock`, `requirements.txt` and `package-lock.json` are exempt as
 generated files. The other exceptions are pins that cannot wrap: a pinned

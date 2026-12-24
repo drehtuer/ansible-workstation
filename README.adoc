@@ -46,7 +46,7 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 | Python environment
 | `pyproject.toml` with `ansible-core` + a `dev` group (`ansible-lint`,
   `yamllint`, `ruff`, `invoke`, `pre-commit` and the linters listed under
-  <<linters>>). `ruff` configured in the same file.
+  <<linters>>). `ruff` is configured in `ruff.toml`.
 
 | Bootstrap
 | `scripts/install-uv.sh` (standalone, idempotent) and `scripts/bootstrap.sh`
@@ -342,9 +342,8 @@ Why this and not a bare `requirements.txt`:
 ====
 The Ansible ecosystem does not read tool configuration from `pyproject.toml`.
 `ansible-lint` uses `.ansible-lint`, `yamllint` uses `.yamllint`, and Galaxy
-content is declared in `requirements.yml`. `pyproject.toml` owns *Python
-dependencies plus the `ruff` configuration*; the Ansible tools keep their own
-files.
+content is declared in `requirements.yml`. `pyproject.toml` owns the *Python
+dependencies*; `ruff` uses `ruff.toml`.
 ====
 
 [#interpreter]
@@ -1478,7 +1477,7 @@ rest and never sees Enter.
 [#whitespace]
 === Whitespace and indentation
 
-*Every line is capped at 80 columns*, in every file type. `.editorconfig`
+*Every line is capped at 80 columns*, or 100 in Python. `.editorconfig`
 declares it, and three linters enforce it, all failing the build rather than
 warning: `ruff` (`line-length = 80`) for Python, `.yamllint`
 (`line-length: max: 80`) for YAML, and `editorconfig-checker` for every other
