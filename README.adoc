@@ -45,7 +45,7 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Python environment
 | `pyproject.toml` with `ansible-core` + a `dev` group (`ansible-lint`,
-  `yamllint`, `ruff`, `invoke`, `pre-commit` and the linters listed under
+  `yamllint`, `ruff`, `invoke`, `prek` and the linters listed under
   <<linters>>). `ruff` is configured in `ruff.toml`.
 
 | Bootstrap
@@ -319,8 +319,8 @@ dependencies = ["ansible-core>=2.22,<2.23"]
 
 [dependency-groups]
 dev = ["ansible-lint>=26.11", "yamllint>=1.38", "ruff>=0.17", "invoke>=3.0",
-       "pre-commit>=4.3", "shellcheck-py>=0.11.0.1", "actionlint-py>=1.7.12.25",
-       "zizmor>=1.32.0", "editorconfig-checker>=3.11.1", "prek>=0.6.0"]
+       "shellcheck-py>=0.11.0.1", "actionlint-py>=1.7.12.25", "zizmor>=1.32.0",
+       "editorconfig-checker>=3.11.1", "prek>=0.6.0"]
 
 [tool.uv]
 package = false            # <1>
@@ -1478,11 +1478,11 @@ rest and never sees Enter.
 === Whitespace and indentation
 
 *Every line is capped at 80 columns*, or 100 in Python. `.editorconfig`
-declares it, and three linters enforce it, all failing the build rather than
-warning: `ruff` (`line-length = 80`) for Python, `.yamllint`
-(`line-length: max: 80`) for YAML, and `editorconfig-checker` for every other
-file — AsciiDoc, shell, JavaScript, JSON, the `Dockerfile`. The remaining
-values — charset, LF endings, final newline, no trailing whitespace — likewise
+declares it, and three tools enforce it, all failing the build rather than
+warning: `ruff format` (`line-length = 100`) for Python, `.yamllint`
+(`line-length: max: 80`) for YAML, and `editorconfig-checker` for every file
+but YAML — Python, AsciiDoc, shell, JavaScript, JSON, the `Dockerfile`. The
+remaining values — charset, LF endings, final newline, no trailing whitespace — likewise
 mirror `.gitattributes` and the pre-commit hooks, and `editorconfig-checker`
 enforces them too. YAML is left to `yamllint` alone, which checks the same
 things.
@@ -1519,7 +1519,7 @@ extension.
 === Python code quality
 
 `ruff` lints and formats `tasks.py` and everything under `scripts/`. Its
-configuration lives in `pyproject.toml`, with `flake8-bandit` (`S`) enabled so
+configuration lives in `ruff.toml`, with `flake8-bandit` (`S`) enabled so
 that shelling out and file handling stay under review.
 
 [#linters]
@@ -1575,20 +1575,21 @@ missing.
 
 [source,bash]
 ----
-uv run pre-commit install
+uv run prek install
 ----
 
-Hooks: `ruff`, `ruff-format`, `yamllint`, and from `pre-commit-hooks` the
+link:https://prek.j178.dev[prek] runs the hooks. `pre-commit` cannot read this
+configuration: the `repo: builtin` hooks are prek's own. ansible-github writes
+the file, so change it there.
+
+Hooks: `ruff`, `ruff-format`, `yamllint`, and built into prek the
 whitespace and line-ending fixers, `detect-private-key`, the merge-conflict,
 case-conflict, Windows-name, symlink, large-file and executable-bit checks,
-YAML/JSON/TOML/XML syntax, and `no-commit-to-branch`. The same config runs
-under link:https://prek.j178.dev[prek], also a dev dependency, which
-implements the `pre-commit-hooks` ids natively instead of fetching that
-repository: `uv run prek install` works as well, and `invoke lint` runs it
-over every file, so CI does too. `pre-commit` itself is a dev dependency, and
-the `ruff` and `yamllint` hooks call `uv run`, so they use the versions locked
-in `uv.lock` — the same ones as `invoke lint` and CI — rather than a second
-copy pinned in `.pre-commit-config.yaml`.
+YAML/JSON/TOML/XML syntax, and `no-commit-to-branch`. `invoke lint` runs them
+over every file, so CI does too. `prek` itself is a dev dependency, and the
+`ruff` and `yamllint` hooks call `uv run`, so they use the versions locked in
+`uv.lock` — the same ones as `invoke lint` and CI — rather than a second copy
+pinned in `.pre-commit-config.yaml`.
 
 [#pins]
 === Keeping pins current
@@ -1615,9 +1616,8 @@ one like any other change.
   it in CI first
 
 | `.pre-commit-config.yaml`
-| natively, once enabled — Renovate leaves that manager off by default.
-  Only `pre-commit-hooks` is pinned there; the `ruff` and `yamllint` hooks
-  run from `uv.lock`
+| not at all: ansible-github writes the file. Nothing is pinned there; the
+  `ruff` and `yamllint` hooks run from `uv.lock`
 
 | `nodejs_global_packages`
 | a custom rule for the `name` / `version` line pair

@@ -533,7 +533,7 @@ Governed by `.editorconfig`: *80 columns, 100 in Python*, spaces only, 2 for
 YAML, JSON and AsciiDoc, 4 elsewhere, LF, final newline, no trailing
 whitespace. The cap is enforced, not advisory — `ruff`, `.yamllint` and
 `editorconfig-checker`
-(every file that is neither Python nor YAML) all fail the build on a long
+(every file but YAML) all fail the build on a long
 line. `uv.lock`, `requirements.txt` and `package-lock.json` are exempt as
 generated files, and `.claude/skills/openspec-*/SKILL.md` because
 ansible-github overwrites them. The other exceptions are pins that cannot
