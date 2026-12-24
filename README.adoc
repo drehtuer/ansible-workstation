@@ -45,8 +45,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Python environment
 | `pyproject.toml` with `ansible-core` + a `dev` group (`ansible-lint`,
-  `yamllint`, `ruff`, `invoke`, `pre-commit` and the linters listed under
-  <<linters>>). `ruff` configured in the same file.
+  `yamllint`, `ruff`, `invoke`, `prek` and the linters listed under
+  <<linters>>). `ruff` is configured in `ruff.toml`.
 
 | Bootstrap
 | `scripts/install-uv.sh` (standalone, idempotent) and `scripts/bootstrap.sh`
@@ -319,8 +319,8 @@ dependencies = ["ansible-core>=2.22,<2.23"]
 
 [dependency-groups]
 dev = ["ansible-lint>=26.11", "yamllint>=1.38", "ruff>=0.17", "invoke>=3.0",
-       "pre-commit>=4.3", "shellcheck-py>=0.11.0.1", "actionlint-py>=1.7.12.25",
-       "zizmor>=1.32.0", "editorconfig-checker>=3.11.1", "prek>=0.6.0"]
+       "shellcheck-py>=0.11.0.1", "actionlint-py>=1.7.12.25", "zizmor>=1.32.0",
+       "editorconfig-checker>=3.11.1", "prek>=0.6.0"]
 
 [tool.uv]
 package = false            # <1>
@@ -342,9 +342,8 @@ Why this and not a bare `requirements.txt`:
 ====
 The Ansible ecosystem does not read tool configuration from `pyproject.toml`.
 `ansible-lint` uses `.ansible-lint`, `yamllint` uses `.yamllint`, and Galaxy
-content is declared in `requirements.yml`. `pyproject.toml` owns *Python
-dependencies plus the `ruff` configuration*; the Ansible tools keep their own
-files.
+content is declared in `requirements.yml`. `pyproject.toml` owns the *Python
+dependencies*; `ruff` uses `ruff.toml`.
 ====
 
 [#interpreter]
@@ -500,23 +499,24 @@ throwaway converge tests only.
 ├── SECURITY.md
 ├── tasks.py                   <4>
 ├── pyproject.toml             <5>
-├── uv.lock                    <6>
-├── requirements.txt           <7>
-├── requirements.yml           <8>
-├── antora-playbook.yml        <9>
-├── package.json               <10>
+├── ruff.toml                  <6>
+├── uv.lock                    <7>
+├── requirements.txt           <8>
+├── requirements.yml           <9>
+├── antora-playbook.yml        <10>
+├── package.json               <11>
 ├── package-lock.json
 ├── ansible.cfg
 ├── inventory/
-│   ├── hosts.py               <11>
+│   ├── hosts.py               <12>
 │   └── group_vars/all/
-│       └── vars.yml           <12>
+│       └── vars.yml           <13>
 ├── playbooks/
-│   ├── site.yml               <13>
-│   ├── windows.yml            <14>
+│   ├── site.yml               <14>
+│   ├── windows.yml            <15>
 │   └── maintenance.yml
 ├── roles/
-│   ├── wsl/                   <15>
+│   ├── wsl/                   <16>
 │   ├── base/
 │   ├── shell/
 │   ├── git/
@@ -529,19 +529,19 @@ throwaway converge tests only.
 │   ├── network/
 │   ├── python/
 │   ├── android/
-│   ├── browser/               <16>
+│   ├── browser/               <17>
 │   ├── kvm/
-│   ├── cuda/                  <17>
+│   ├── cuda/                  <18>
 │   ├── wslconfig/
 │   ├── wsl_compact/
 │   ├── wsl_update/
 │   ├── wsl_shutdown/
-│   └── windows/               <18>
+│   └── windows/               <19>
 ├── scripts/
-│   ├── install-uv.sh          <19>
-│   └── bootstrap.sh           <20>
-├── tests/                     <21>
-└── docs/                      <22>
+│   ├── install-uv.sh          <20>
+│   └── bootstrap.sh           <21>
+├── tests/                     <22>
+└── docs/                      <23>
     ├── antora.yml
     ├── extensions/
     │   ├── repository_pages.js
@@ -556,28 +556,29 @@ throwaway converge tests only.
     containerised tests.
 <4> `invoke` task runner — the single entry point for every check; CI calls
     these same tasks.
-<5> Python dependency manifest and `ruff` configuration, non-packaging.
-<6> Pins the full transitive tree; regenerate with `invoke lock`.
-<7> Exported from `uv.lock` for `uv`-less bootstrap and for the converge
+<5> Python dependency manifest, non-packaging.
+<6> `ruff` configuration, written by ansible-github: change it there.
+<7> Pins the full transitive tree; regenerate with `invoke lock`.
+<8> Exported from `uv.lock` for `uv`-less bootstrap and for the converge
     container.
-<8> Ansible Galaxy collections and roles — unrelated to Python deps.
-<9> Antora site definition, see <<documentation>>.
-<10> Pins Antora. It is a documentation dependency; nothing the playbooks
+<9> Ansible Galaxy collections and roles — unrelated to Python deps.
+<10> Antora site definition, see <<documentation>>.
+<11> Pins Antora. It is a documentation dependency; nothing the playbooks
      install needs Node.
-<11> Reports one host — this machine, by name — with `connection: local`.
-<12> Repository-wide choices: which roles run, which account joins groups.
-<13> Entry point for the Linux/WSL side.
-<14> Windows-side configuration, opt-in.
-<15> `/etc/wsl.conf`, interop, systemd, Windows path handling.
-<16> Firefox and Google Chrome from their vendors' apt repositories, not
+<12> Reports one host — this machine, by name — with `connection: local`.
+<13> Repository-wide choices: which roles run, which account joins groups.
+<14> Entry point for the Linux/WSL side.
+<15> Windows-side configuration, opt-in.
+<16> `/etc/wsl.conf`, interop, systemd, Windows path handling.
+<17> Firefox and Google Chrome from their vendors' apt repositories, not
      the snaps, see <<firefox>> and <<chrome>>.
-<17> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
-<18> Windows tasks driven through WSL interop.
-<19> Standalone `uv` installer for the host.
-<20> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
+<18> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
+<19> Windows tasks driven through WSL interop.
+<20> Standalone `uv` installer for the host.
+<21> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
      next steps.
-<21> The converge script CI runs.
-<22> The Antora component: one module, `ROOT`, unversioned.
+<22> The converge script CI runs.
+<23> The Antora component: one module, `ROOT`, unversioned.
 
 == Quick start
 
@@ -1478,13 +1479,13 @@ rest and never sees Enter.
 [#whitespace]
 === Whitespace and indentation
 
-*Every line is capped at 80 columns*, in every file type. `.editorconfig`
-declares it, and three linters enforce it, all failing the build rather than
-warning: `ruff` (`line-length = 80`) for Python, `.yamllint`
-(`line-length: max: 80`) for YAML, and `editorconfig-checker` for every other
-file — AsciiDoc, shell, JavaScript, JSON, the `Dockerfile`. The remaining
-values — charset, LF endings, final newline, no trailing whitespace — likewise
-mirror `.gitattributes` and the pre-commit hooks, and `editorconfig-checker`
+*Every line is capped at 80 columns*, or 100 in Python. `.editorconfig`
+declares it, and three tools enforce it, all failing the build rather than
+warning: `ruff format` (`line-length = 100`) for Python, `.yamllint`
+(`line-length: max: 80`) for YAML, and `editorconfig-checker` for every file
+but YAML — Python, AsciiDoc, shell, JavaScript, JSON, the `Dockerfile`. The
+remaining values — charset, LF endings, final newline, no trailing whitespace —
+likewise mirror `.gitattributes` and the hooks, and `editorconfig-checker`
 enforces them too. YAML is left to `yamllint` alone, which checks the same
 things.
 
@@ -1500,7 +1501,7 @@ and which cannot wrap; so does a job's build container,
 `# yamllint disable-line rule:line-length` comment on the line above. In
 `.devcontainer/devcontainer.json`, where JSON cannot wrap a string, the image
 and the `workspaceMount` lines end in `// editorconfig-checker-disable-line`.
-No other line is excused.
+No other line is excused in the files that are checked.
 
 Change a value there only together with the tool that owns it; an
 `.editorconfig` that disagrees with the linters is worse than none, because it
@@ -1508,8 +1509,10 @@ makes the editor and CI fight over every save.
 
 Three files are exempt, because their content is generated and their wrapping
 is not ours to choose: `uv.lock`, `requirements.txt` and `package-lock.json`.
-So are the OpenSpec skills, `.claude/skills/openspec-*/SKILL.md`: ansible-github
-writes them and overwrites any change made here.
+So are the skills under `.claude/skills/`: ansible-github writes them and
+overwrites any change made here. For the same reason `.yamllint` ignores the
+workflows ansible-github writes and `.pre-commit-config.yaml`. The vendored
+templates (`*.hbs`) are exempt too.
 The apt signing keys under `roles/*/files/` keep trailing whitespace: they are
 committed exactly as upstream serves them, and a keyserver's armor header can
 end in a space.
@@ -1520,7 +1523,7 @@ extension.
 === Python code quality
 
 `ruff` lints and formats `tasks.py` and everything under `scripts/`. Its
-configuration lives in `pyproject.toml`, with `flake8-bandit` (`S`) enabled so
+configuration lives in `ruff.toml`, with `flake8-bandit` (`S`) enabled so
 that shelling out and file handling stay under review.
 
 [#linters]
@@ -1576,20 +1579,21 @@ missing.
 
 [source,bash]
 ----
-uv run pre-commit install
+uv run prek install
 ----
 
-Hooks: `ruff`, `ruff-format`, `yamllint`, and from `pre-commit-hooks` the
+link:https://prek.j178.dev[prek] runs the hooks. `pre-commit` cannot read this
+configuration: the `repo: builtin` hooks are prek's own. ansible-github writes
+the file, so change it there.
+
+Hooks: `ruff`, `ruff-format`, `yamllint`, and built into prek the
 whitespace and line-ending fixers, `detect-private-key`, the merge-conflict,
 case-conflict, Windows-name, symlink, large-file and executable-bit checks,
-YAML/JSON/TOML/XML syntax, and `no-commit-to-branch`. The same config runs
-under link:https://prek.j178.dev[prek], also a dev dependency, which
-implements the `pre-commit-hooks` ids natively instead of fetching that
-repository: `uv run prek install` works as well, and `invoke lint` runs it
-over every file, so CI does too. `pre-commit` itself is a dev dependency, and
-the `ruff` and `yamllint` hooks call `uv run`, so they use the versions locked
-in `uv.lock` — the same ones as `invoke lint` and CI — rather than a second
-copy pinned in `.pre-commit-config.yaml`.
+YAML/JSON/TOML/XML syntax, and `no-commit-to-branch`. `invoke lint` runs them
+over every file, so CI does too. `prek` itself is a dev dependency, and the
+`ruff` and `yamllint` hooks call `uv run`, so they use the versions locked in
+`uv.lock` — the same ones as `invoke lint` and CI — rather than a second copy
+pinned in `.pre-commit-config.yaml`.
 
 [#pins]
 === Keeping pins current
@@ -1616,9 +1620,8 @@ one like any other change.
   it in CI first
 
 | `.pre-commit-config.yaml`
-| natively, once enabled — Renovate leaves that manager off by default.
-  Only `pre-commit-hooks` is pinned there; the `ruff` and `yamllint` hooks
-  run from `uv.lock`
+| not at all: ansible-github writes the file. Nothing is pinned there; the
+  `ruff` and `yamllint` hooks run from `uv.lock`
 
 | `nodejs_global_packages`
 | a custom rule for the `name` / `version` line pair

@@ -16,7 +16,6 @@ dev = [
     "yamllint>=1.38",
     "ruff>=0.17",
     "invoke>=3.0",
-    "pre-commit>=4.3",
     "shellcheck-py>=0.11.0.1",
     "actionlint-py>=1.7.12.25",
     "zizmor>=1.32.0",
@@ -27,30 +26,3 @@ dev = [
 [tool.uv]
 # This project is a dependency manifest, not a distributable package.
 package = false
-
-[tool.ruff]
-target-version = "py313"
-line-length = 80
-extend-exclude = [".venv", "roles/*/files"]
-
-[tool.ruff.lint]
-select = [
-    "E",    # pycodestyle errors
-    "W",    # pycodestyle warnings
-    "F",    # pyflakes
-    "I",    # isort
-    "B",    # flake8-bugbear
-    "UP",   # pyupgrade
-    "SIM",  # flake8-simplify
-    "S",    # flake8-bandit
-    "RUF",  # ruff-specific
-]
-ignore = [
-    "S404",  # subprocess import is intentional in tasks.py
-]
-
-[tool.ruff.lint.per-file-ignores]
-"tasks.py" = ["S603", "S607"]  # invoke shells out by design
-
-[tool.ruff.format]
-quote-style = "double"
