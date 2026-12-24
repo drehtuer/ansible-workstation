@@ -555,7 +555,7 @@ throwaway converge tests only.
     containerised tests.
 <4> `invoke` task runner — the single entry point for every check; CI calls
     these same tasks.
-<5> Python dependency manifest and `ruff` configuration, non-packaging.
+<5> Python dependency manifest, non-packaging.
 <6> Pins the full transitive tree; regenerate with `invoke lock`.
 <7> Exported from `uv.lock` for `uv`-less bootstrap and for the converge
     container.
