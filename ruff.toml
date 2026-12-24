@@ -1,0 +1,31 @@
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
+line-length = 100
+indent-width = 4
+# The skill is a copy, kept up to date by ansible-github.
+extend-exclude = [".claude/skills/lock-resource", "roles/*/files"]
+
+[lint]
+select = [
+  "E",    # pycodestyle errors
+  "W",    # pycodestyle warnings
+  "F",    # pyflakes
+  "I",    # import sorting
+  "B",    # bugbear
+  "UP",   # pyupgrade
+  "SIM",  # simplify
+  "S",
+  "RUF",
+]
+ignore = [
+  "E501",  # the formatter decides line length
+  "S404",
+]
+
+[lint.per-file-ignores]
+"tasks.py" = ["S603", "S607"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
