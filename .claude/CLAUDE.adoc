@@ -251,10 +251,11 @@ a way to relax any rule below.
 === Documentation
 
 * All documentation is AsciiDoc (`.adoc`). Do not add Markdown documentation
-  files. There are two exceptions. `.claude/CLAUDE.md` is a stub that exists
+  files. There are three exceptions. `.claude/CLAUDE.md` is a stub that exists
   only because the Claude Code loader recognises `.md`. `SECURITY.md` is
   seeded by ansible-github, which looks for that name and no other; see
-  README, _Markdown pages_.
+  README, _Markdown pages_. `.claude/skills/openspec-*/SKILL.md` are managed
+  by ansible-github, which overwrites them: change them there, never here.
 * The site *can* render Markdown — `kramdoc` converts it during the build,
   see README, _Markdown pages_. That exists for files which have no choice
   about their format, such as GitHub's issue templates. It is not permission
@@ -532,10 +533,11 @@ and JSON, 4 elsewhere, LF, final newline, no trailing whitespace. The 80-column
 cap is enforced, not advisory — `ruff`, `.yamllint` and `editorconfig-checker`
 (every file that is neither Python nor YAML) all fail the build on a long
 line. `uv.lock`, `requirements.txt` and `package-lock.json` are exempt as
-generated files. The other exceptions are pins that cannot wrap: a pinned
-action, `uses: owner/action@<sha> # v1.2.3`, and a container image pinned
-by digest, `image: <name>@sha256:<digest>`. When one runs long, put `#
-yamllint disable-line rule:line-length` on the line above it. In
+generated files, and `.claude/skills/openspec-*/SKILL.md` because
+ansible-github overwrites them. The other exceptions are pins that cannot
+wrap: a pinned action, `uses: owner/action@<sha> # v1.2.3`, and a container
+image pinned by digest, `image: <name>@sha256:<digest>`. When one runs
+long, put `# yamllint disable-line rule:line-length` on the line above it. In
 `devcontainer.json`, where JSON offers no way to wrap a string, the image and
 the `workspaceMount` lines end in `// editorconfig-checker-disable-line`.
 Nowhere else.

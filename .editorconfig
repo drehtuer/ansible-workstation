@@ -55,3 +55,8 @@ trim_trailing_whitespace = false
 [*.hbs]
 indent_size = 2
 max_line_length = off
+
+# OpenSpec skills, written by ansible-github and overwritten on its next
+# run, so rewrapping them here would not last.
+[.claude/skills/openspec-*/SKILL.md]
+max_line_length = off
