@@ -1482,8 +1482,8 @@ declares it, and three tools enforce it, all failing the build rather than
 warning: `ruff format` (`line-length = 100`) for Python, `.yamllint`
 (`line-length: max: 80`) for YAML, and `editorconfig-checker` for every file
 but YAML — Python, AsciiDoc, shell, JavaScript, JSON, the `Dockerfile`. The
-remaining values — charset, LF endings, final newline, no trailing whitespace — likewise
-mirror `.gitattributes` and the pre-commit hooks, and `editorconfig-checker`
+remaining values — charset, LF endings, final newline, no trailing whitespace —
+likewise mirror `.gitattributes` and the hooks, and `editorconfig-checker`
 enforces them too. YAML is left to `yamllint` alone, which checks the same
 things.
 
