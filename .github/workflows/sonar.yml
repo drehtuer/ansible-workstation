@@ -1,0 +1,55 @@
+---
+# Managed by ansible-github (sonar). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/
+# instead.
+name: sonar
+
+# SonarQube Cloud analysis of pull requests and of main. Automatic analysis
+# has to stay off in the project: SonarQube Cloud rejects a scan from CI
+# while it is on. The job confirms the upload; the quality gate is the check
+# "SonarCloud Code Analysis", which SonarQube Cloud reports itself.
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One scan per branch at a time, and none cancelled on the way: SonarQube
+# Cloud rejects an analysis older than the last one it accepted, so of two
+# overlapping scans the slower one would fail.
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    name: sonar
+    # Pull requests from forks and from Dependabot don't get SONAR_TOKEN.
+    # Their changes are analysed on main after the merge.
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.pull_request.head.repo.fork == false
+      && github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # New code and blame need the history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # yamllint disable-line rule:line-length
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          # Coverage is left out because nothing here measures it: all new
+          # code would count as uncovered and fail the quality gate.
+          args: >-
+            -Dsonar.organization=drehtuer
+            -Dsonar.projectKey=drehtuer_ansible-workstation
+            -Dsonar.coverage.exclusions=**/*
