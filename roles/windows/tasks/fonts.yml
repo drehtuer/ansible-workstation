@@ -4,14 +4,14 @@
   ansible.builtin.file:
     path: "{{ windows_fira_code_dir }}"
     state: directory
-    mode: "0755"
+    mode: "0700"
 
 - name: Download Fira Code
   ansible.builtin.get_url:
     url: "{{ windows_fira_code_url }}"
     dest: "{{ windows_fira_code_dir }}/fira-code.zip"
     checksum: "sha256:{{ windows_fira_code_sha256 }}"
-    mode: "0644"
+    mode: "0600"
 
 - name: Unpack Fira Code
   ansible.builtin.unarchive:

@@ -105,7 +105,7 @@
       {{ windows_terminal_wanted
       | to_nice_json(indent=4, sort_keys=false, ensure_ascii=false) }}
     dest: "{{ windows_terminal_file.source }}"
-    mode: "0644"
+    mode: "0600"
     backup: true
   vars:
     windows_terminal_guids: >-
