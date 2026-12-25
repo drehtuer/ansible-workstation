@@ -2,4 +2,5 @@
 # One per line: <name> <description>. Names: lower case letters, digits, "-".
 # The lock file of a resource is /tmp/<name>-in-use.
 # Managed by ansible-github; changes made in other repositories are overwritten.
-android-pixel10a  Physical Google Pixel 10a phone, used through adb (USB or Wi-Fi debugging)
+android-pixel10a  Physical Google Pixel 10a phone (adb model Pixel_10a), used through adb (USB or Wi-Fi debugging)
+android-pixel5  Physical Google Pixel 5 phone (adb model Pixel_5), Android 17, used through adb (USB or Wi-Fi debugging, fixed IP 192.168.89.51)
