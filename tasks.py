@@ -36,6 +36,8 @@ FONTS_DEFAULTS = ROOT / "roles" / "fonts" / "defaults" / "main.yml"
 FONTS_RELEASES = "https://github.com/ryanoasis/nerd-fonts/releases/download"
 UV_DEFAULTS = ROOT / "roles" / "python" / "defaults" / "main.yml"
 UV_RELEASES = "https://github.com/astral-sh/uv/releases/download"
+WINDOWS_DEFAULTS = ROOT / "roles" / "windows" / "defaults" / "main.yml"
+FIRA_CODE_RELEASES = "https://github.com/tonsky/FiraCode/releases/download"
 
 ANTORA_PLAYBOOK = "antora-playbook.yml"
 NODE_MODULES = ROOT / "node_modules"
@@ -265,6 +267,11 @@ def release_checksums(c: Context, url: str) -> dict[str, str]:
     return sums
 
 
+def archive_checksum(c: Context, url: str) -> str:
+    """Download an archive whose release publishes no checksum; return its SHA-256."""
+    return c.run(f"set -o pipefail; curl -fsSL {url} | sha256sum", hide=True).stdout.split()[0]
+
+
 def rewrite(path: Path, pattern: str, sums: dict[str, str], key: str, check: bool) -> bool:
     """Point every SHA-256 that ``pattern`` finds at its released value.
 
@@ -293,7 +300,7 @@ def rewrite(path: Path, pattern: str, sums: dict[str, str], key: str, check: boo
 def checksums(c: Context, check: bool = False) -> None:
     """Rewrite the SHA-256 pins to match the pinned release versions.
 
-    chezmoi, the Nerd Font and uv are pinned to a version *and* a checksum.
+    chezmoi, the fonts and uv are pinned to a version *and* a checksum.
     Renovate raises the version but cannot compute the checksum, so its pull
     request fails converge until this has been run on its branch.
     """
@@ -323,6 +330,14 @@ def checksums(c: Context, check: bool = False) -> None:
         r"^(?P<head>  (?P<name>[a-z0-9_]+): )(?P<sha>[0-9a-f]{64})$",
         release_checksums(c, f"{UV_RELEASES}/{uv}/sha256.sum"),
         "uv-{name}-unknown-linux-gnu.tar.gz",
+        check,
+    )
+    fira = pinned(WINDOWS_DEFAULTS.read_text(), "windows_fira_code_version")
+    stale |= rewrite(
+        WINDOWS_DEFAULTS,
+        r"^(?P<head>windows_(?P<name>fira_code)_sha256: >-\n  )(?P<sha>[0-9a-f]{64})$",
+        {"fira_code": archive_checksum(c, f"{FIRA_CODE_RELEASES}/{fira}/Fira_Code_v{fira}.zip")},
+        "{name}",
         check,
     )
     if stale and check:

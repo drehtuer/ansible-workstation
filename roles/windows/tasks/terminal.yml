@@ -1,0 +1,127 @@
+---
+# Terminal remembers every profile it once generated, and takes one that is
+# missing from settings.json for deleted by the user: it never comes back by
+# itself.  So the profiles are written out here rather than left to Terminal.
+
+- name: Look up the profiles and paths Windows Terminal needs
+  ansible.builtin.command:
+    argv:
+      - "{{ windows_powershell }}"
+      - -NoProfile
+      - -NonInteractive
+      - -Command
+      - >-
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8;
+        $lxss = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss';
+        $distro = Get-ChildItem $lxss | Get-ItemProperty |
+        Where-Object DistributionName -eq
+        '{{ ansible_facts.env.WSL_DISTRO_NAME | default('') }}';
+        $pwsh = Get-Command pwsh.exe -ErrorAction SilentlyContinue |
+        Select-Object -First 1;
+        @{
+        distro_guid = if ($distro.TerminalProfilePath)
+        { [IO.Path]::GetFileNameWithoutExtension(
+        $distro.TerminalProfilePath) } else { '' };
+        pwsh = "$($pwsh.Source)";
+        settings = Join-Path $env:LOCALAPPDATA ('Packages\' +
+        'Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json')
+        } | ConvertTo-Json -Compress
+  register: windows_terminal_lookup
+  changed_when: false
+  check_mode: false
+
+- name: Read the Windows Terminal lookup
+  ansible.builtin.set_fact:
+    windows_terminal_host: "{{ windows_terminal_lookup.stdout | from_json }}"
+
+- name: Assert the profiles can be set up
+  ansible.builtin.assert:
+    that:
+      - windows_terminal_host.distro_guid | length > 0
+      - windows_terminal_host.pwsh | length > 0
+    fail_msg: >-
+      Windows Terminal needs a WSL recent enough to register a profile for
+      this distro (update with `wsl --update`) and PowerShell 7 on the
+      Windows side (`winget install Microsoft.PowerShell`).  Found:
+      profile '{{ windows_terminal_host.distro_guid }}',
+      pwsh '{{ windows_terminal_host.pwsh }}'.
+
+- name: Translate the Terminal settings path into a WSL path
+  ansible.builtin.command:
+    argv:
+      - wslpath
+      - -u
+      - "{{ windows_terminal_host.settings }}"
+  register: windows_terminal_path
+  changed_when: false
+  check_mode: false
+  when: windows_terminal_settings | length == 0
+
+- name: Read the Terminal settings
+  ansible.builtin.slurp:
+    src: >-
+      {{ windows_terminal_settings
+      or (windows_terminal_path.stdout | trim) }}
+  register: windows_terminal_file
+
+- name: Parse the Terminal settings
+  ansible.builtin.set_fact:
+    windows_terminal_json: >-
+      {{ windows_terminal_file.content | b64decode | from_json }}
+
+- name: Pick out the current Terminal profiles
+  ansible.builtin.set_fact:
+    windows_terminal_current: >-
+      {{ (windows_terminal_json.profiles | default({})).list | default([]) }}
+    windows_terminal_top: []
+
+- name: Merge the managed profiles with their current settings
+  ansible.builtin.set_fact:
+    windows_terminal_top: >-
+      {{ windows_terminal_top + [windows_terminal_merged] }}
+  vars:
+    windows_terminal_existing: >-
+      {{ windows_terminal_current
+      | selectattr('guid', 'defined')
+      | selectattr('guid', 'equalto', item.guid)
+      | first | default({}) }}
+    windows_terminal_enforced:
+      guid: "{{ item.guid }}"
+      name: "{{ item.name }}"
+      hidden: false
+    windows_terminal_merged: >-
+      {{ item.defaults
+      | combine(windows_terminal_existing, windows_terminal_enforced,
+      recursive=true) }}
+  loop: "{{ windows_terminal_profiles }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Written only when the parsed settings differ, so Terminal's own formatting
+# of the file is never a change.  `backup` keeps the previous file next to it.
+- name: Set the profile order and the font in Windows Terminal
+  ansible.builtin.copy:
+    content: |
+      {{ windows_terminal_wanted
+      | to_nice_json(indent=4, sort_keys=false, ensure_ascii=false) }}
+    dest: "{{ windows_terminal_file.source }}"
+    mode: "0600"
+    backup: true
+  vars:
+    windows_terminal_guids: >-
+      {{ windows_terminal_top | map(attribute='guid') | list }}
+    windows_terminal_others: >-
+      {{ (windows_terminal_current
+      | selectattr('guid', 'defined')
+      | rejectattr('guid', 'in', windows_terminal_guids) | list)
+      + (windows_terminal_current
+      | selectattr('guid', 'undefined') | list) }}
+    windows_terminal_managed:
+      profiles:
+        defaults:
+          font: "{{ windows_terminal_font }}"
+        list: "{{ windows_terminal_top + windows_terminal_others }}"
+    windows_terminal_wanted: >-
+      {{ windows_terminal_json
+      | combine(windows_terminal_managed, recursive=true) }}
+  when: windows_terminal_wanted != windows_terminal_json
