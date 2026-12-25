@@ -1,7 +1,39 @@
 ---
+# Unpacking needs `unzip`, which the fonts role of site.yml installs.
+- name: Create the Fira Code download directory
+  ansible.builtin.file:
+    path: "{{ windows_fira_code_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Download Fira Code
+  ansible.builtin.get_url:
+    url: "{{ windows_fira_code_url }}"
+    dest: "{{ windows_fira_code_dir }}/fira-code.zip"
+    checksum: "sha256:{{ windows_fira_code_sha256 }}"
+    mode: "0644"
+
+- name: Unpack Fira Code
+  ansible.builtin.unarchive:
+    src: "{{ windows_fira_code_dir }}/fira-code.zip"
+    dest: "{{ windows_fira_code_dir }}"
+    remote_src: true
+    creates: "{{ windows_fira_code_dir }}/ttf/FiraCode-Regular.ttf"
+  when: not ansible_check_mode
+
+- name: Translate the font files into Windows paths
+  ansible.builtin.command:
+    argv: [wslpath, -w, "{{ item.source }}"]
+  loop: "{{ windows_fonts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: windows_font_paths
+  changed_when: false
+
 # Per-user font installation needs no elevation: the file goes into
-# %LOCALAPPDATA%\Microsoft\Windows\Fonts and is registered under HKCU.
-- name: "Install font {{ font.name }}"
+# %LOCALAPPDATA%\Microsoft\Windows\Fonts and is registered under HKCU.  A font
+# already installed, for this user or for all of them, is left alone.
+- name: Install fonts for the current Windows user
   ansible.builtin.command:
     argv:
       - "{{ windows_powershell }}"
@@ -9,15 +41,24 @@
       - -NonInteractive
       - -Command
       - >-
+        $ErrorActionPreference = 'Stop';
+        $key = 'Software\Microsoft\Windows NT\CurrentVersion\Fonts';
+        foreach ($hive in 'HKCU:', 'HKLM:') {
+        if ((Get-Item "$hive\$key" -ErrorAction SilentlyContinue).Property
+        -contains '{{ item.item.name }}') { exit 100 } };
         $dir = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts";
         New-Item -ItemType Directory -Force -Path $dir | Out-Null;
-        $dst = Join-Path $dir '{{ font.file }}';
-        if (Test-Path $dst) { exit 100 };
-        Copy-Item -LiteralPath '{{ font.source }}' -Destination $dst;
-        New-ItemProperty
-        -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
-        -Name '{{ font.name }}' -PropertyType String
+        $dst = Join-Path $dir '{{ item.item.file }}';
+        Copy-Item -LiteralPath '{{ item.stdout }}' -Destination $dst -Force;
+        if (-not (Test-Path "HKCU:\$key"))
+        { New-Item -Path "HKCU:\$key" -Force | Out-Null };
+        New-ItemProperty -Path "HKCU:\$key"
+        -Name '{{ item.item.name }}' -PropertyType String
         -Value $dst -Force | Out-Null
+  loop: "{{ windows_font_paths.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
   register: windows_font_install
   changed_when: windows_font_install.rc == 0
   failed_when: windows_font_install.rc not in [0, 100]
+  when: not ansible_check_mode

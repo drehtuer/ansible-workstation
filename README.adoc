@@ -66,8 +66,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   `nodejs`, `claude`, `network`, `python`, `android`, `browser`, `kvm`,
   `cuda` on the Linux side; `wslconfig` and `windows` on the Windows side;
   `wsl_compact`, `wsl_update` and `wsl_shutdown` on request only. All but
-  `windows`, whose inputs are still empty, install the real toolset — see
-  <<toolset>>.
+  `windows`, which sets up Windows Terminal and Fira Code and whose other
+  inputs are still empty, install the real toolset — see <<toolset>>.
 
 | Personal data
 | None. Personal settings live in the dotfiles repository; `gitleaks` and
@@ -179,6 +179,13 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   host's CPU model, where TCG shows its own. In a container, which has no
   `/dev/kvm`, only the installation and the warning for its absence are
   exercised.
+* Windows Terminal, from a real WSL host: against copies of `settings.json`,
+  missing profiles are added, an existing one keeps its own settings and the
+  others move below; against the real file, already in order, the font was
+  set. A second pass reported `changed=0` each time.
+* The per-user font installation on Windows: a font under a test name was
+  copied and registered, and a second pass reported `changed=0`. Fira Code
+  itself was already installed for all users there and was left alone.
 * Python syntax, shell syntax and YAML/JSON parsing.
 
 .What is not verified
@@ -191,13 +198,14 @@ everything else has run only in containers, as root. Still untested:
 * everything in `roles/windows`, `roles/wslconfig`, `roles/wsl_compact`,
   `roles/wsl_update` and `roles/wsl_shutdown`, which need a Windows host and
   cannot run in CI at all. The distro's VHD path lookup was run by hand on a
-  real WSL host and returns the right file, and a process started the way
-  the shutdown is scheduled was seen to outlive the call that started it.
-  `playbooks/windows.yml` has run on a real WSL host: `wslconfig` amended
-  an existing `.wslconfig` key by key, kept a key it does not manage, and
-  a second pass reported `changed=0`, while `windows`, with every input
-  empty, only resolved the profile path. The shutdown, the update and the
-  compaction themselves have not been run.
+  real WSL host and returns the right file, and a process started the way the
+  shutdown is scheduled was seen to outlive the call that started it.
+  `playbooks/windows.yml` has run on a real WSL host: `wslconfig` amended an
+  existing `.wslconfig` key by key, kept a key it does not manage, and a
+  second pass reported `changed=0`, while `windows`, with every input empty,
+  only resolved the profile path. Windows Terminal and the fonts came later,
+  see above; files, winget and Chocolatey have had no input yet. The shutdown,
+  the update and the compaction themselves have not been run.
 * the WSL health checks in CI, which skips them, as they run only inside
   WSL; they passed in the real run, and their `wsl.exe --version` parsing
   was checked by hand against WSL 3.0.5
@@ -214,9 +222,7 @@ everything else has run only in containers, as root. Still untested:
 Ordered roughly by dependency.
 
 . *Windows side.* `roles/windows` has working task shapes but empty inputs —
-  populate `windows_files`, `windows_fonts`, `windows_winget_packages`. The
-  Fira Code Nerd Font belongs in `windows_fonts`: it is installed inside WSL
-  today, which the terminals running on Windows do not see.
+  populate `windows_files` and `windows_winget_packages`.
 . *Fork for work.* Once the personal setup is stable, fork to the internal host
   (see <<separation>>).
 . *Pick a license.*
@@ -1258,9 +1264,8 @@ also covers `FiraCode Nerd Font Mono SemBd` and the other seventeen faces.
 ====
 This installs the font *inside* WSL, which is what Linux GUI applications and
 WSLg see. A terminal running on Windows — Windows Terminal, VS Code — reads
-fonts installed on *Windows*, and this does not touch those. The Windows-side
-copy belongs in `roles/windows` under `windows_fonts`, which is still empty
-and untested; see <<roadmap>>.
+fonts installed on *Windows*, and this does not touch those. The `windows`
+role installs plain Fira Code there, see <<windows-terminal>>.
 ====
 
 [#separation]
@@ -1329,8 +1334,13 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
 | none
 
 | Fonts
-| Per-user install into `%LOCALAPPDATA%\Microsoft\Windows\Fonts` plus an `HKCU`
-  registry entry; exits 100 when already present, so the task is idempotent
+| Fira Code, per user: into `%LOCALAPPDATA%\Microsoft\Windows\Fonts` plus an
+  `HKCU` registry entry; left alone when already installed for this user or
+  for all of them
+| none
+
+| Windows Terminal
+| Profile order and font in `settings.json`, see <<windows-terminal>>
 | none
 
 | Applications
@@ -1338,6 +1348,42 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
   `winget` lacks
 | see below
 |===
+
+[#windows-terminal]
+=== Windows Terminal: profile order and font
+
+The new-tab menu starts with the same three profiles on every workstation:
+the Ubuntu distro the playbook runs in, PowerShell, and PowerShell (Admin).
+Every other profile stays, below them. The list is
+`windows_terminal_profiles` in `roles/windows/defaults/main.yml`.
+
+[source,bash]
+----
+uv run ansible-playbook playbooks/windows.yml -e manage_windows=true \
+  --tags windows_terminal               # just Terminal and its font
+----
+
+The font is Fira Code 11 (`windows_terminal_font`), as the default for all
+profiles and once more on the Ubuntu profile, because the one WSL supplies
+brings Ubuntu Sans Mono along and that beats the default. Terminal draws the
+ligatures without being told to. The role installs the font from the
+upstream release, pinned to a version and a SHA-256.
+
+Of those three profiles, only the order, the names and the visibility are
+enforced. Colours, a font of its own and anything else set on a profile by
+hand survive, and so does the choice of default profile. The previous file is
+kept next to `settings.json` when something changes.
+
+The profiles are written out because Terminal does not bring them back:
+it remembers what it once generated, and takes a profile missing from
+`settings.json` for deleted by the user. WSL generates the GUID of the
+Ubuntu profile, so the role reads it from the registry.
+
+It needs PowerShell 7 on Windows, a WSL that registers Terminal profiles,
+and a Terminal that has been started once; it fails with a message when
+either of the first two is missing. Unpacking the font needs `unzip`, so run
+`site.yml` first. Comments in `settings.json` are not
+supported: the file has to be plain JSON.
 
 [#wslconfig]
 === The WSL VM: `.wslconfig`
@@ -1411,7 +1457,7 @@ CI runs *those same tasks*. There is no CI-only command.
   `pyproject.toml`
 
 | `invoke checksums [--check]`
-| Rewrite the SHA-256 pins of chezmoi, the Nerd Font and uv to match their
+| Rewrite the SHA-256 pins of chezmoi, the fonts and uv to match their
   pinned versions; `--check` only reports
 
 | `invoke fmt`
@@ -1646,10 +1692,12 @@ move once a month. Commit subjects follow the conventional style,
 
 Two pins need a hand on the Renovate branch:
 
-* *A SHA-256 next to the version* — chezmoi, the Nerd Font and uv. Renovate
+* *A SHA-256 next to the version* — chezmoi, the fonts and uv. Renovate
   raises the version but cannot compute the checksum, so converge fails
   until `uv run invoke checksums` has rewritten it from the release's own
-  checksums file. The pull request says so.
+  checksums file. The pull request says so. Fira Code's release has no such
+  file, so the task computes the checksum from the archive; converge never
+  runs the `windows` role, so there only that task notices a stale one.
 * *`requirements.txt`* is exported from `uv.lock`, and Renovate cannot run
   the export. A bump that reaches the runtime dependencies fails
   `invoke lint` — `lock-check` — until `uv run invoke lock` has

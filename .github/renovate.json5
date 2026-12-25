@@ -65,6 +65,7 @@
         'twpayne/chezmoi',
         'ryanoasis/nerd-fonts',
         'astral-sh/uv',
+        'tonsky/FiraCode',
       ],
       prBodyNotes: [
         '**Checksums:** run `uv run invoke checksums` on this branch and \

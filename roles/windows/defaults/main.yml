@@ -7,8 +7,30 @@ windows_powershell: >-
 # Set restrict_acl: true for anything the Windows OpenSSH client must accept.
 windows_files: []
 
-# Font files installed per user -- no elevation required.
-windows_fonts: []
+# Fira Code for the programs that run on Windows, Terminal above all: the
+# fonts role installs its Nerd Font inside WSL, where Windows does not look.
+# Pinned with the checksum of the archive; the release publishes none, so
+# `uv run invoke checksums` downloads the archive and computes it.
+# renovate: datasource=github-releases depName=tonsky/FiraCode
+windows_fira_code_version: "6.2"
+windows_fira_code_sha256: >-
+  0949915ba8eb24d89fd93d10a7ff623f42830d7c5ffc3ecbf960e4ecad3e3e79
+windows_fira_code_url: >-
+  https://github.com/tonsky/FiraCode/releases/download/{{
+  windows_fira_code_version }}/Fira_Code_v{{ windows_fira_code_version }}.zip
+windows_fira_code_dir: >-
+  {{ ansible_facts.env.HOME }}/.cache/fira-code/{{
+  windows_fira_code_version }}
+
+# Font files installed per user -- no elevation required.  `name` is the
+# value Windows registers the font under, `source` a WSL path.
+windows_fonts:
+  - name: Fira Code Regular (TrueType)
+    file: FiraCode-Regular.ttf
+    source: "{{ windows_fira_code_dir }}/ttf/FiraCode-Regular.ttf"
+  - name: Fira Code Bold (TrueType)
+    file: FiraCode-Bold.ttf
+    source: "{{ windows_fira_code_dir }}/ttf/FiraCode-Bold.ttf"
 
 # Packages installed with winget in user scope -- no elevation required.
 windows_winget_packages: []
@@ -17,3 +39,48 @@ windows_winget_packages: []
 # interactive UAC prompt, so they are tagged 'interactive' and skipped by
 # default in unattended runs.
 windows_choco_packages: []
+
+# The font of every Windows Terminal profile that does not set its own.
+# Terminal draws Fira Code's ligatures without being told to.
+windows_terminal_font:
+  face: Fira Code
+  size: 11
+
+# Windows Terminal: the profiles at the top of the new-tab menu, in this
+# order.  Every other profile stays, below them.
+#
+# `guid` identifies a profile.  The one WSL generates for a distro is looked
+# up at run time, PowerShell's is fixed by Terminal itself, and the elevated
+# one is this repository's own; a profile already carrying its name is reused.
+# `name` is enforced, `defaults` only fill in keys the profile does not have
+# yet, so colours, fonts and the like set by hand survive.
+windows_terminal_profiles:
+  - name: "Ubuntu {{ ansible_facts.distribution_version }}"
+    guid: "{{ windows_terminal_host.distro_guid }}"
+    defaults:
+      source: Microsoft.WSL
+      # The profile WSL supplies brings a font of its own, which beats the
+      # default for all profiles, so it has to be named here as well.
+      font: "{{ windows_terminal_font }}"
+  - name: PowerShell
+    guid: "{574e775e-4f2a-5b96-ac1e-a2962a402336}"
+    defaults:
+      source: Windows.Terminal.PowershellCore
+  - name: PowerShell (Admin)
+    guid: >-
+      {{ windows_terminal_current
+      | selectattr('guid', 'defined')
+      | selectattr('name', 'defined')
+      | selectattr('name', 'equalto', 'PowerShell (Admin)')
+      | map(attribute='guid')
+      | first
+      | default('{73a432e7-5bbb-46ba-925a-7bde78949515}') }}
+    defaults:
+      commandline: "\"{{ windows_terminal_host.pwsh }}\""
+      elevate: true
+      icon: ms-appx:///ProfileIcons/pwsh.png
+      startingDirectory: "%USERPROFILE%"
+
+# Terminal's settings file as a WSL path.  Empty: the one of the Store
+# package, which is also what Windows 11 ships.
+windows_terminal_settings: ""

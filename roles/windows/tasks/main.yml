@@ -57,10 +57,8 @@
   changed_when: true
 
 - name: Install fonts for the current Windows user
-  ansible.builtin.include_tasks: fonts.yml
-  loop: "{{ windows_fonts }}"
-  loop_control:
-    loop_var: font
+  ansible.builtin.import_tasks: fonts.yml
+  tags: [windows_fonts, windows_terminal]
 
 - name: Install winget packages in user scope
   ansible.builtin.command:
@@ -78,6 +76,11 @@
   failed_when:
     - windows_winget.rc != 0
     - "'already installed' not in windows_winget.stdout"
+
+# After winget, which may be what installs PowerShell 7.
+- name: Configure Windows Terminal
+  ansible.builtin.import_tasks: terminal.yml
+  tags: [windows_terminal]
 
 # Chocolatey cannot be driven unattended from WSL: it needs an elevated shell,
 # and interop can only elevate via Start-Process -Verb RunAs, which raises a
