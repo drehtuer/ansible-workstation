@@ -1,6 +1,6 @@
 ---
 name: lock-resource
-description: Lock a shared test resource, such as the physical Pixel 10a phone (android-pixel10a), so that only one agent uses it at a time, and release it afterwards. Use before any use of a listed resource - for the phone, before adb install, connectedAndroidTest, screenshots, logcat or any other adb command that targets it - even when the user does not mention other agents. Also use when the user says "/lock-resource <resource name>" or asks who is using a resource.
+description: Lock a shared test resource, such as a physical phone, Pixel 10a (android-pixel10a) or Pixel 5 (android-pixel5), so that only one agent uses it at a time, and release it afterwards. Use before any use of a listed resource - for a phone, before adb install, connectedAndroidTest, screenshots, logcat or any other adb command that targets it - even when the user does not mention other agents. Also use when the user says "/lock-resource <resource name>" or asks who is using a resource.
 argument-hint: <resource name>
 metadata:
   author: drehtuer
@@ -11,7 +11,8 @@ metadata:
 
 Get exclusive use of a shared resource. Requested resource: `$ARGUMENTS`
 
-If no resource is named above, pick the one the task needs from the list.
+If no resource is named above, pick the one the task needs from the list. If any
+phone will do, take one that is free (`status`).
 
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/lock_resource.py" list
@@ -57,6 +58,22 @@ file by hand.
 Keep the lock only while you need the resource: build first, then lock. Before
 going back to the resource after a long break, run `acquire` again; it confirms
 that the lock is still yours.
+
+### Phones
+
+There is more than one phone, and all agents share the adb server. Name yours in
+every command, or it may reach a phone that another agent has locked:
+
+- Find its serial with `adb devices -l`; the `model:` field tells the phones
+  apart. Over Wi-Fi the serial is `<IP>:<port>` or an mDNS name. The port can
+  change even if `list` shows a fixed IP, so look it up each time.
+- If the phone is not connected, find the current port of its IP with
+  `adb mdns services` (`_adb-tls-connect._tcp`), then run
+  `adb connect <IP>:<port>`.
+- Use `adb -s <serial> ...`, and `ANDROID_SERIAL=<serial>` for Gradle. Without
+  it, `connectedAndroidTest` and `installDebug` use **every** connected phone.
+- Do not run `adb kill-server` or a bare `adb disconnect`: both cut off the
+  other agents' phones too.
 
 ## 3. Release
 
