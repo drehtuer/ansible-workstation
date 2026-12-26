@@ -1,4 +1,10 @@
 ---
+# First, because the health checks below already call wsl.exe.
+- name: Make sure Windows programs can start
+  ansible.builtin.import_tasks: interop.yml
+  when: ansible_facts.env.WSL_DISTRO_NAME is defined
+  tags: [wsl_check, wsl_interop]
+
 # The environment variable is set by WSL in every login shell, and
 # WSLInterop is registered only inside WSL.  A container running on a WSL
 # host shares its kernel but has neither, so the checks stay out of it.

@@ -1,0 +1,29 @@
+---
+# The kernel starts a Windows program from Linux only while binfmt_misc holds
+# WSL's entry for it.  Containers share that table with the host: a privileged
+# one that boots systemd clears it and registers only its own formats, and
+# from then on every .exe fails with "Exec format error".
+#
+# WSL ships a drop-in for systemd-binfmt.service that registers the entry
+# again whenever the unit starts, so a restart is all the repair it takes.
+#
+# playbooks/windows.yml imports this file as well, so it must not depend on
+# anything else in the role but its defaults.
+- name: Restore the Windows interop registration
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-binfmt.service
+    state: restarted
+  when: wsl_interop_entries | length == 0
+
+- name: Assert that Windows interop is registered
+  ansible.builtin.assert:
+    that:
+      - wsl_interop_entries | length > 0
+    fail_msg: >-
+      WSLInterop is missing from /proc/sys/fs/binfmt_misc, so no Windows
+      program can start{{ '; --check does not repair it'
+      if ansible_check_mode else ' even after restarting systemd-binfmt' }}.
+      Check that /etc/wsl.conf disables neither interop.enabled nor
+      boot.protectBinfmt, or restart WSL from Windows with `wsl --shutdown`.
+    quiet: true

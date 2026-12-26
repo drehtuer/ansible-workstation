@@ -179,6 +179,10 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   host's CPU model, where TCG shows its own. In a container, which has no
   `/dev/kvm`, only the installation and the warning for its absence are
   exercised.
+* The interop repair, on a real WSL host whose `WSLInterop` entry was gone:
+  `--tags wsl_interop` restarted `systemd-binfmt`, the entry came back and
+  `wsl.exe` started again. After that, the check in both `site.yml` and
+  `windows.yml` reported `changed=0`.
 * Windows Terminal, from a real WSL host: against copies of `settings.json`,
   missing profiles are added, an existing one keeps its own settings and the
   others move below; against the real file, already in order, the font was
@@ -1770,8 +1774,9 @@ first, so a converge can never write back into the checkout.
 [#wsl-check]
 === Health checks
 
-Every `site.yml` run inside WSL starts with a few read-only checks, which
-`--tags wsl_check` runs on their own:
+Every `site.yml` run inside WSL starts with a few checks, which
+`--tags wsl_check` runs on their own. They only read, after the first step
+has made sure that Windows programs start at all, see <<wsl-interop>>:
 
 [cols="1,1,2", options="header"]
 |===
@@ -1798,6 +1803,33 @@ rather than by label, because the labels are localised.
 Outside WSL — the converge container, CI — the checks are skipped: a
 container on a WSL host shares its kernel, but has neither
 `WSL_DISTRO_NAME` nor the `WSLInterop` registration.
+
+[#wsl-interop]
+=== Interop repair
+
+Linux starts a Windows program only while the kernel's `binfmt_misc` table
+holds WSL's `WSLInterop` entry. Containers share that table with the host: a
+privileged one that boots systemd clears it, and from then on every `.exe`
+fails with `Exec format error`. No setting in `/etc/wsl.conf` prevents that;
+`protectBinfmt`, on by default, only covers the distro's own systemd.
+
+So `site.yml` and `windows.yml` both begin by looking for the entry. When it
+is missing they restart `systemd-binfmt.service`, for which WSL ships a
+drop-in that registers it again, and stop with a message if that did not
+help. With the entry in place nothing runs and nothing is reported as
+changed.
+
+The restart needs `become`. `invoke apply` asks for the password anyway;
+`windows.yml` otherwise needs none, so add `--ask-become-pass` when the
+entry is gone, or repair it on its own first:
+
+[source,bash]
+----
+uv run ansible-playbook playbooks/site.yml --tags wsl_interop \
+  --ask-become-pass
+----
+
+`playbooks/maintenance.yml` does not repair it.
 
 [#maintenance]
 === Maintenance: shutdown, update and disk compaction

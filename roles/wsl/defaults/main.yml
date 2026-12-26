@@ -6,6 +6,14 @@ wsl_systemd_enabled: true
 wsl_append_windows_path: false
 wsl_automount_options: "metadata,umask=22,fmask=11"
 
+# WSL's entries in the kernel's table of binary formats; empty means that no
+# Windows program can start.  Evaluated anew on every use, so it also tells
+# whether a repair worked.  The name differs between WSL releases: some
+# register WSLInterop-late.
+wsl_interop_entries: >-
+  {{ lookup('ansible.builtin.fileglob',
+  '/proc/sys/fs/binfmt_misc/WSLInterop*', wantlist=true) }}
+
 # Health checks, run on every provisioning pass (tag: wsl_check) and skipped
 # outside WSL, which is how the converge container gets past them.
 #

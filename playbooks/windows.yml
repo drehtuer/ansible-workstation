@@ -14,6 +14,14 @@
           pass -e manage_windows=true, before running this playbook.
       tags: [always]
 
+    # Every task below starts a Windows program.
+    - name: Make sure Windows programs can start
+      ansible.builtin.import_role:
+        name: wsl
+        tasks_from: interop.yml
+      when: ansible_facts.env.WSL_DISTRO_NAME is defined
+      tags: [always]
+
   roles:
     - role: wslconfig
       tags: [wslconfig]
