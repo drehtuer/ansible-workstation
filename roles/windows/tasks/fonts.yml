@@ -1,25 +1,15 @@
 ---
-# Unpacking needs `unzip`, which the fonts role of site.yml installs.
-- name: Create the Fira Code download directory
-  ansible.builtin.file:
-    path: "{{ windows_fira_code_dir }}"
-    state: directory
-    mode: "0700"
-
-- name: Download Fira Code
-  ansible.builtin.get_url:
-    url: "{{ windows_fira_code_url }}"
-    dest: "{{ windows_fira_code_dir }}/fira-code.zip"
-    checksum: "sha256:{{ windows_fira_code_sha256 }}"
-    mode: "0600"
-
-- name: Unpack Fira Code
-  ansible.builtin.unarchive:
-    src: "{{ windows_fira_code_dir }}/fira-code.zip"
-    dest: "{{ windows_fira_code_dir }}"
-    remote_src: true
-    creates: "{{ windows_fira_code_dir }}/ttf/FiraCode-Regular.ttf"
-  when: not ansible_check_mode
+- name: Assert that the font files are there
+  ansible.builtin.assert:
+    that:
+      - item.source is exists
+    fail_msg: >-
+      {{ item.source }} is missing. The fonts role installs it: run
+      `uv run invoke apply --tags fonts` first.
+    quiet: true
+  loop: "{{ windows_fonts }}"
+  loop_control:
+    label: "{{ item.name }}"
 
 - name: Translate the font files into Windows paths
   ansible.builtin.command:

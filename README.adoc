@@ -66,8 +66,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   `nodejs`, `claude`, `network`, `python`, `android`, `browser`, `kvm`,
   `cuda` on the Linux side; `wslconfig` and `windows` on the Windows side;
   `wsl_compact`, `wsl_update` and `wsl_shutdown` on request only. All but
-  `windows`, which sets up Windows Terminal and Fira Code and whose other
-  inputs are still empty, install the real toolset — see <<toolset>>.
+  `windows`, whose `windows_files` and `windows_winget_packages` are still
+  empty, install the real toolset — see <<toolset>>.
 
 | Personal data
 | None. Personal settings live in the dotfiles repository; `gitleaks` and
@@ -191,8 +191,7 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   others move below; against the real file, already in order, the font was
   set. A second pass reported `changed=0` each time.
 * The per-user font installation on Windows: a font under a test name was
-  copied and registered, and a second pass reported `changed=0`. Fira Code
-  itself was already installed for all users there and was left alone.
+  copied and registered, and a second pass reported `changed=0`.
 * Python syntax, shell syntax and YAML/JSON parsing.
 
 .What is not verified
@@ -223,6 +222,9 @@ everything else has run only in containers, as root. Still untested:
   enabled already — and the Incus socket and its initialisation, all
   skipped where systemd is not the init system, and a container has no init
   at all
+* the Nerd Font on Windows: the files are found in WSL, and a copy of
+  Terminal's `settings.json` moved to the font, with `changed=0` on a second
+  pass; installing it and changing the real settings have not been run
 * the `cuda` role installing on a WSL host itself: on the real host it
   found the toolkit and the PyTorch venv already in place
 
@@ -268,6 +270,10 @@ Ordered roughly by dependency.
   templating syntax and a second source of truth. Installing chezmoi for the
   *separate* dotfiles repository is a different thing, and is done, see
   <<chezmoi>>.
+* *Installing personal Windows applications from here*, with their list read
+  from a file the dotfiles repository writes. That would leave a hook for
+  personal data in a public repository; the dotfiles repository installs
+  them itself.
 * *Molecule.* The converge task drives a throwaway container directly; Molecule
   would add a heavy dependency for the same result.
 * *A Makefile.* Replaced by Invoke, see <<testing>>.
@@ -1275,7 +1281,7 @@ also covers `FiraCode Nerd Font Mono SemBd` and the other seventeen faces.
 This installs the font *inside* WSL, which is what Linux GUI applications and
 WSLg see. A terminal running on Windows — Windows Terminal, VS Code — reads
 fonts installed on *Windows*, and this does not touch those. The `windows`
-role installs plain Fira Code there, see <<windows-terminal>>.
+role copies the font over there, see <<windows-terminal>>.
 ====
 
 [#separation]
@@ -1316,7 +1322,8 @@ What follows from that:
 * personal settings belong to the dotfiles repository, which chezmoi applies
   and which keeps them encrypted there. That includes `~/.gitconfig`: the
   `git` role writes its defaults to `/etc/gitconfig` instead, so the two
-  never edit the same file
+  never edit the same file. Personal Windows applications are listed and
+  installed from there too, see <<chocolatey>>
 * the account the playbook provisions is the one running it, never a name
   written down here
 
@@ -1344,9 +1351,9 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
 | none
 
 | Fonts
-| Fira Code, per user: into `%LOCALAPPDATA%\Microsoft\Windows\Fonts` plus an
-  `HKCU` registry entry; left alone when already installed for this user or
-  for all of them
+| The Fira Code Nerd Font Mono the `fonts` role installed in WSL, per user: into
+  `%LOCALAPPDATA%\Microsoft\Windows\Fonts` plus an `HKCU` registry entry; left
+  alone when already installed for this user or for all of them
 | none
 
 | Windows Terminal
@@ -1363,8 +1370,12 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
 === Chocolatey: installing and upgrading applications
 
 Chocolatey itself has to be there already. `windows_choco_packages` lists
-what to install, by package id. The list is empty here: a fork, or `-e`,
-fills it.
+what every machine gets, by package id: general applications, and Node.js and
+Python for programs that run on Windows itself. Dependencies are not listed,
+Chocolatey pulls them in.
+Drivers and hardware tools depend on the machine; install those when setting
+it up. PowerShell 7 is on the list because Windows Terminal's profiles need
+it, see <<windows-terminal>>.
 
 [source,bash]
 ----
@@ -1394,6 +1405,11 @@ packages are involved, and Chocolatey's own window shows the progress.
 The `chocolatey.chocolatey` collection is not used: its modules run on a
 Windows target reached over WinRM or SSH, and this repository has neither.
 
+Applications that say something about their user are not listed here, because
+this repository is public. The dotfiles repository keeps that list encrypted
+and installs them itself, when chezmoi is applied on Windows. The upgrade
+above covers them all the same.
+
 [#windows-terminal]
 === Windows Terminal: profile order and font
 
@@ -1408,11 +1424,15 @@ uv run ansible-playbook playbooks/windows.yml -e manage_windows=true \
   --tags windows_terminal               # just Terminal and its font
 ----
 
-The font is Fira Code 11 (`windows_terminal_font`), as the default for all
-profiles and once more on the Ubuntu profile, because the one WSL supplies
-brings Ubuntu Sans Mono along and that beats the default. Terminal draws the
-ligatures without being told to. The role installs the font from the
-upstream release, pinned to a version and a SHA-256.
+The font is FiraCode Nerd Font Mono 11 (`windows_terminal_font`), as the
+default for all profiles and once more on the Ubuntu profile, because the
+one WSL supplies brings Ubuntu Sans Mono along and that beats the default.
+It is the Mono variant because only its files are flagged as fixed pitch;
+Terminal warns that any other one is not monospace. Terminal draws the
+ligatures without being told to. The font files come from WSL, where the
+`fonts` role of `site.yml` put them, so both sides have the same version;
+run `site.yml` first. A profile that names Fira Code under another name
+(`windows_terminal_former_fonts`) moves on to this one.
 
 Of those three profiles, only the order, the names and the visibility are
 enforced. Colours, a font of its own and anything else set on a profile by
@@ -1426,8 +1446,7 @@ Ubuntu profile, so the role reads it from the registry.
 
 It needs PowerShell 7 on Windows, a WSL that registers Terminal profiles,
 and a Terminal that has been started once; it fails with a message when
-either of the first two is missing. Unpacking the font needs `unzip`, so run
-`site.yml` first. Comments in `settings.json` are not
+either of the first two is missing. Comments in `settings.json` are not
 supported: the file has to be plain JSON.
 
 [#wslconfig]
@@ -1740,9 +1759,7 @@ Two pins need a hand on the Renovate branch:
 * *A SHA-256 next to the version* — chezmoi, the fonts and uv. Renovate
   raises the version but cannot compute the checksum, so converge fails
   until `uv run invoke checksums` has rewritten it from the release's own
-  checksums file. The pull request says so. Fira Code's release has no such
-  file, so the task computes the checksum from the archive; converge never
-  runs the `windows` role, so there only that task notices a stale one.
+  checksums file. The pull request says so.
 * *`requirements.txt`* is exported from `uv.lock`, and Renovate cannot run
   the export. A bump that reaches the runtime dependencies fails
   `invoke lint` — `lock-check` — until `uv run invoke lock` has

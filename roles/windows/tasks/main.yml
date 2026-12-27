@@ -77,11 +77,6 @@
     - windows_winget.rc != 0
     - "'already installed' not in windows_winget.stdout"
 
-# After winget, which may be what installs PowerShell 7.
-- name: Configure Windows Terminal
-  ansible.builtin.import_tasks: terminal.yml
-  tags: [windows_terminal]
-
 # Chocolatey changes nothing without elevation, and interop can only elevate
 # through a UAC prompt on the Windows desktop.  Skip both with
 # --skip-tags interactive.
@@ -89,6 +84,11 @@
   ansible.builtin.import_tasks: choco_install.yml
   when: windows_choco_packages | length > 0
   tags: [windows_choco, interactive]
+
+# After winget and Chocolatey: either may be what installs PowerShell 7.
+- name: Configure Windows Terminal
+  ansible.builtin.import_tasks: terminal.yml
+  tags: [windows_terminal]
 
 # `never` alone is not enough: naming any other tag these tasks carry, the
 # role's own `windows` included, would select them too.

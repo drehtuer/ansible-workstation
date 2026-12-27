@@ -171,6 +171,10 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   through the `chocolatey.chocolatey` collection, which needs WinRM or SSH
 | README, _Chocolatey_
 
+| Personal Windows applications are listed and installed by the dotfiles
+  repository, never from here
+| README, _Chocolatey_ and _Roadmap / Deferred_
+
 | `wsl --shutdown` runs only from `playbooks/maintenance.yml`, on request,
   from a detached Windows process after a delay
 | README, _Maintenance: shutdown, update and disk compaction_
