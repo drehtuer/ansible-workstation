@@ -191,7 +191,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   others move below; against the real file, already in order, the font was
   set. A second pass reported `changed=0` each time.
 * The per-user font installation on Windows: a font under a test name was
-  copied and registered, and a second pass reported `changed=0`.
+  copied and registered, and a second pass reported `changed=0`. The Nerd
+  Font went the same way, and Terminal's real settings moved to it.
 * Python syntax, shell syntax and YAML/JSON parsing.
 
 .What is not verified
@@ -222,9 +223,6 @@ everything else has run only in containers, as root. Still untested:
   enabled already — and the Incus socket and its initialisation, all
   skipped where systemd is not the init system, and a container has no init
   at all
-* the Nerd Font on Windows: the files are found in WSL, and a copy of
-  Terminal's `settings.json` moved to the font, with `changed=0` on a second
-  pass; installing it and changing the real settings have not been run
 * the `cuda` role installing on a WSL host itself: on the real host it
   found the toolkit and the PyTorch venv already in place
 
