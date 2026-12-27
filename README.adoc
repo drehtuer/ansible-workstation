@@ -183,6 +183,9 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   `--tags wsl_interop` restarted `systemd-binfmt`, the entry came back and
   `wsl.exe` started again. After that, the check in both `site.yml` and
   `windows.yml` reported `changed=0`.
+* Installing with Chocolatey, from a real WSL host: `--tags windows_choco`
+  found one listed package missing, installed it through the UAC prompt and
+  saw it arrive. A second look reported `changed=0` without a prompt.
 * Windows Terminal, from a real WSL host: against copies of `settings.json`,
   missing profiles are added, an existing one keeps its own settings and the
   others move below; against the real file, already in order, the font was
@@ -208,8 +211,10 @@ everything else has run only in containers, as root. Still untested:
   existing `.wslconfig` key by key, kept a key it does not manage, and a
   second pass reported `changed=0`, while `windows`, with every input empty,
   only resolved the profile path. Windows Terminal and the fonts came later,
-  see above; files, winget and Chocolatey have had no input yet. The shutdown,
-  the update and the compaction themselves have not been run.
+  see above; files and winget have had no input yet. A Chocolatey upgrade has
+  only been previewed with `--check` and run with `--noop`, without the UAC
+  prompt; the elevated call is the one the install uses. The shutdown, the
+  update and the compaction themselves have not been run.
 * the WSL health checks in CI, which skips them, as they run only inside
   WSL; they passed in the real run, and their `wsl.exe --version` parsing
   was checked by hand against WSL 3.0.5
@@ -1349,9 +1354,44 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
 
 | Applications
 | `winget` preferred (user scope works unelevated); Chocolatey for packages
-  `winget` lacks
-| see below
+  `winget` lacks, see <<chocolatey>>
+| `winget` none; Chocolatey one UAC prompt per run
 |===
+
+[#chocolatey]
+=== Chocolatey: installing and upgrading applications
+
+Chocolatey itself has to be there already. `windows_choco_packages` lists
+what to install, by package id. The list is empty here: a fork, or `-e`,
+fills it.
+
+[source,bash]
+----
+uv run ansible-playbook playbooks/windows.yml -e manage_windows=true \
+  --tags windows_choco                  # install what is missing
+uv run ansible-playbook playbooks/windows.yml -e manage_windows=true \
+  --tags windows_choco_upgrade          # upgrade what is outdated
+----
+
+Add `--check` to either to see what it would do, without a UAC prompt.
+
+* *Install* compares the list with what is installed. When nothing is
+  missing there is no prompt and nothing is reported as changed. It never
+  upgrades and never uninstalls.
+* *Upgrade* runs only when its tag is named, never as part of a normal run.
+  It covers everything Chocolatey manages, listed or not, and shows the old
+  and the new version of each package first. `windows_choco_upgrade_exclude`
+  leaves packages out; one that another package depends on can still move
+  along, which `choco pin` prevents. Install parameters are not remembered
+  unless Chocolatey's `useRememberedArgumentsForUpgrades` is on.
+
+Reading the package lists needs no elevation. Everything that changes goes
+into one elevated `choco.exe`, so there is one UAC prompt however many
+packages are involved, and Chocolatey's own window shows the progress.
+`--skip-tags interactive` leaves both out of an unattended run.
+
+The `chocolatey.chocolatey` collection is not used: its modules run on a
+Windows target reached over WinRM or SSH, and this repository has neither.
 
 [#windows-terminal]
 === Windows Terminal: profile order and font

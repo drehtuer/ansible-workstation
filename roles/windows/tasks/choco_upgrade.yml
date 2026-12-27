@@ -1,0 +1,46 @@
+---
+# Covers everything Chocolatey manages, not only windows_choco_packages.
+# Packages are named one by one rather than with `upgrade all`, so what runs
+# is exactly what was reported.
+- name: List the outdated Chocolatey packages
+  ansible.builtin.command:
+    argv:
+      - "{{ windows_choco }}"
+      - outdated
+      - --limit-output
+      - --ignore-pinned
+      - --ignore-unfound
+  register: windows_choco_outdated
+  changed_when: false
+  check_mode: false
+  # 2 means "some are outdated" where useEnhancedExitCodes is on.
+  failed_when: windows_choco_outdated.rc not in [0, 2]
+
+# One line per package: id|installed|available|pinned
+- name: Work out which Chocolatey packages to upgrade
+  ansible.builtin.set_fact:
+    windows_choco_upgrades: >-
+      {{ windows_choco_outdated.stdout_lines
+      | select('match', windows_choco_line)
+      | reject('match', windows_choco_excluded) | list }}
+  vars:
+    windows_choco_excluded: >-
+      (?i)^({{ windows_choco_upgrade_exclude
+      | map('regex_escape') | join('|') }})\|
+
+- name: Report the Chocolatey upgrades
+  ansible.builtin.debug:
+    msg: >-
+      {{ windows_choco_upgrades
+      | map('regex_replace', '^([^|]+)\|([^|]+)\|([^|]+)\|.*$',
+      '\1 \2 -> \3') | list
+      or 'Every Chocolatey package is current.' }}
+
+- name: Upgrade the outdated Chocolatey packages
+  ansible.builtin.import_tasks: choco_elevated.yml
+  vars:
+    windows_choco_args: >-
+      {{ ['upgrade']
+      + windows_choco_upgrades | map('split', '|') | map('first') | list
+      + ['--yes', '--no-progress'] }}
+  when: windows_choco_upgrades | length > 0

@@ -167,6 +167,10 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
   key by key
 | README, _The WSL VM: .wslconfig_
 
+| Chocolatey is driven through `choco.exe`, one elevated call per run, not
+  through the `chocolatey.chocolatey` collection, which needs WinRM or SSH
+| README, _Chocolatey_
+
 | `wsl --shutdown` runs only from `playbooks/maintenance.yml`, on request,
   from a detached Windows process after a delay
 | README, _Maintenance: shutdown, update and disk compaction_

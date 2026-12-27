@@ -35,10 +35,20 @@ windows_fonts:
 # Packages installed with winget in user scope -- no elevation required.
 windows_winget_packages: []
 
-# Packages installed with Chocolatey.  These REQUIRE elevation and raise an
-# interactive UAC prompt, so they are tagged 'interactive' and skipped by
-# default in unattended runs.
+# Chocolatey itself has to be installed already.
+windows_choco: /mnt/c/ProgramData/chocolatey/bin/choco.exe
+
+# Packages to install with Chocolatey, by id.  Only missing ones are
+# installed, all of them behind one UAC prompt.
 windows_choco_packages: []
+
+# Packages `--tags windows_choco_upgrade` leaves alone.  One that another
+# package depends on can still move with it; `choco pin` prevents that too.
+windows_choco_upgrade_exclude: []
+
+# What a package looks like in Chocolatey's --limit-output.  Everything else
+# it prints, warnings above all, is not one.
+windows_choco_line: '^[A-Za-z0-9][A-Za-z0-9._-]*\|'
 
 # The font of every Windows Terminal profile that does not set its own.
 # Terminal draws Fira Code's ligatures without being told to.

@@ -82,18 +82,17 @@
   ansible.builtin.import_tasks: terminal.yml
   tags: [windows_terminal]
 
-# Chocolatey cannot be driven unattended from WSL: it needs an elevated shell,
-# and interop can only elevate via Start-Process -Verb RunAs, which raises a
-# UAC prompt on the Windows desktop.  Skip with --skip-tags interactive.
+# Chocolatey changes nothing without elevation, and interop can only elevate
+# through a UAC prompt on the Windows desktop.  Skip both with
+# --skip-tags interactive.
 - name: Install Chocolatey packages (raises an interactive UAC prompt)
-  ansible.builtin.command:
-    argv:
-      - "{{ windows_powershell }}"
-      - -NoProfile
-      - -Command
-      - >-
-        Start-Process -FilePath choco.exe -Verb RunAs -Wait
-        -ArgumentList 'install','{{ item }}','-y'
-  loop: "{{ windows_choco_packages }}"
-  changed_when: true
-  tags: [interactive]
+  ansible.builtin.import_tasks: choco_install.yml
+  when: windows_choco_packages | length > 0
+  tags: [windows_choco, interactive]
+
+# `never` alone is not enough: naming any other tag these tasks carry, the
+# role's own `windows` included, would select them too.
+- name: Upgrade Chocolatey packages (raises an interactive UAC prompt)
+  ansible.builtin.import_tasks: choco_upgrade.yml
+  when: "'windows_choco_upgrade' in ansible_run_tags"
+  tags: [never, windows_choco_upgrade, interactive]
