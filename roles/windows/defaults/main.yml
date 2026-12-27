@@ -50,7 +50,6 @@ windows_choco_packages:
   # Documents, passwords
   - calibre
   - keepassxc
-  - naps2
   - sumatrapdf.install
   # Graphics
   - gimp
