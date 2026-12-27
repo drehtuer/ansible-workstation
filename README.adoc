@@ -204,9 +204,10 @@ everything else has run only in containers, as root. Still untested:
   root, in a container
 * everything in `roles/windows`, `roles/wslconfig`, `roles/wsl_compact`,
   `roles/wsl_update` and `roles/wsl_shutdown`, which need a Windows host and
-  cannot run in CI at all. The distro's VHD path lookup was run by hand on a
-  real WSL host and returns the right file, and a process started the way the
-  shutdown is scheduled was seen to outlive the call that started it.
+  cannot run in CI at all. The task that looks up the distro's VHD was run on
+  its own on a real WSL host and returns the right file, and a process started
+  the way the shutdown is scheduled was seen to outlive the call that started
+  it.
   `playbooks/windows.yml` has run on a real WSL host: `wslconfig` amended an
   existing `.wslconfig` key by key, kept a key it does not manage, and a
   second pass reported `changed=0`, while `windows`, with every input empty,
