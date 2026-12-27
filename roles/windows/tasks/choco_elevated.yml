@@ -7,6 +7,9 @@
 # It waits for choco.exe itself: `Start-Process -Wait` would also wait for
 # whatever an installer leaves running, a freshly started tray program for
 # one, and never return.
+#
+# It fails here only when Chocolatey never started.  What a failed run left
+# undone is for the importing file to find out, from windows_choco_run.
 - name: Translate the Chocolatey path into a Windows path
   ansible.builtin.command:
     argv: [wslpath, -w, "{{ windows_choco }}"]
@@ -42,14 +45,16 @@
   changed_when: windows_choco_run.rc in [0, 105, 194]
   failed_when: false
 
-- name: Fail when Chocolatey did not succeed
+# Only PowerShell itself writes to stderr: the elevated process has a window
+# of its own.
+- name: Fail when Chocolatey was not started
   ansible.builtin.fail:
     msg: >-
-      Chocolatey ended with exit status {{ windows_choco_run.rc }}
-      {{ windows_choco_run.stderr | default('') | trim }}. The UAC prompt may
-      have been declined or timed out; otherwise see
-      C:\ProgramData\chocolatey\logs\chocolatey.log.
-  when: windows_choco_run.rc | default(0) not in [0, 105, 194]
+      Chocolatey was not started: {{ windows_choco_run.stderr | trim }}
+      The UAC prompt may have been declined or timed out.
+  when:
+    - windows_choco_run.rc | default(0) == 1
+    - windows_choco_run.stderr | default('') | trim | length > 0
 
 - name: Report that Windows needs a restart
   ansible.builtin.debug:

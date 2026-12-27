@@ -65,3 +65,11 @@
   when:
     - windows_choco_missing | length > 0
     - not ansible_check_mode
+
+- name: Fail when Chocolatey reported an error although everything arrived
+  ansible.builtin.fail:
+    msg: >-
+      Chocolatey ended with exit status {{ windows_choco_run.rc }}, although
+      every package is there; see
+      C:\ProgramData\chocolatey\logs\chocolatey.log.
+  when: windows_choco_run.rc | default(0) not in [0, 105, 194]

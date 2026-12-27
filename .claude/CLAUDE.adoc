@@ -48,8 +48,9 @@ README _Current state_ records what each run covered.
 What that does *not* cover, and what you must not claim works: containers
 run as root, and the real account was already in every group, so group
 membership for an account that is not root remains untested. So do
-`wsl_compact`, `wsl_update` and `wsl_shutdown`, and `roles/windows` with
-any input to act on.
+`wsl_compact`, `wsl_update` and `wsl_shutdown`, and in `roles/windows` the
+files and winget packages, which have had no input to act on, and the report
+of a failed Chocolatey run, which has only seen simulated failures.
 
 == Decisions already made
 
