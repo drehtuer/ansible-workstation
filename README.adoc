@@ -218,10 +218,10 @@ everything else has run only in containers, as root. Still untested:
   existing `.wslconfig` key by key, kept a key it does not manage, and a
   second pass reported `changed=0`, while `windows`, with every input empty,
   only resolved the profile path. Windows Terminal and the fonts came later,
-  see above; files and winget have had no input yet. How the play reports an
-  upgrade in which some packages failed is known only from the code: it
-  should end with an error. The shutdown, the update and the compaction
-  themselves have not been run.
+  see above; files and winget have had no input yet. How the play
+  reports packages that failed was tried with a stand-in for PowerShell that
+  returned the exit status, not in a real failing run. The shutdown, the
+  update and the compaction themselves have not been run.
 * the WSL health checks in CI, which skips them, as they run only inside
   WSL; they passed in the real run, and their `wsl.exe --version` parsing
   was checked by hand against WSL 3.0.5
@@ -1414,6 +1414,9 @@ Add `--check` to either to see what it would do, without a UAC prompt.
   leaves packages out; one that another package depends on can still move
   along, which `choco pin` prevents. Install parameters are not remembered
   unless Chocolatey's `useRememberedArgumentsForUpgrades` is on.
+
+When a package fails, Chocolatey carries on with the others. The play then
+ends with an error that names what is still missing or outdated.
 
 Reading the package lists needs no elevation. Everything that changes goes
 into one elevated `choco.exe`, so there is one UAC prompt however many

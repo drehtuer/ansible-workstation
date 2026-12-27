@@ -47,3 +47,29 @@
       + windows_choco_upgrades | map('split', '|') | map('first') | list
       + ['--yes', '--no-progress'] }}
   when: windows_choco_upgrades | length > 0
+
+# One package failing does not stop the others, so the exit status says that
+# something failed, but not what.
+- name: List what is still outdated after a failed upgrade
+  ansible.builtin.command:
+    argv: "{{ windows_choco_outdated.cmd }}"
+  register: windows_choco_still_outdated
+  changed_when: false
+  failed_when: false
+  when: windows_choco_run.rc | default(0) not in [0, 105, 194]
+
+- name: Fail when Chocolatey did not upgrade everything
+  ansible.builtin.fail:
+    msg: >-
+      Chocolatey ended with exit status {{ windows_choco_run.rc }}. Still
+      outdated: {{ windows_choco_left | join(', ') or 'none of them' }}. See
+      C:\ProgramData\chocolatey\logs\chocolatey.log.
+  vars:
+    windows_choco_left: >-
+      {{ windows_choco_upgrades | map('split', '|') | map('first')
+      | intersect(windows_choco_still_outdated.stdout_lines
+      | select('match', windows_choco_line)
+      | map('split', '|') | map('first')) | list
+      if windows_choco_still_outdated.rc in [0, 2]
+      else ['unknown, the list could not be read'] }}
+  when: windows_choco_run.rc | default(0) not in [0, 105, 194]
