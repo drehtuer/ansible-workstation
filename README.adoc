@@ -186,6 +186,12 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 * Installing with Chocolatey, from a real WSL host: `--tags windows_choco`
   found one listed package missing, installed it through the UAC prompt and
   saw it arrive. A second look reported `changed=0` without a prompt.
+* Upgrading with Chocolatey, from a real WSL host:
+  `--tags windows_choco_upgrade` took nine outdated packages through one UAC
+  prompt. Seven were upgraded. Two failed on faults in the packages
+  themselves — a vendor had replaced the installer behind a checksum, and
+  an install script looked for a file its package does not contain — and
+  kept their old version; one failing did not stop the ones after it.
 * Windows Terminal, from a real WSL host: against copies of `settings.json`,
   missing profiles are added, an existing one keeps its own settings and the
   others move below; against the real file, already in order, the font was
@@ -212,9 +218,7 @@ everything else has run only in containers, as root. Still untested:
   existing `.wslconfig` key by key, kept a key it does not manage, and a
   second pass reported `changed=0`, while `windows`, with every input empty,
   only resolved the profile path. Windows Terminal and the fonts came later,
-  see above; files and winget have had no input yet. A Chocolatey upgrade has
-  only been previewed with `--check` and run with `--noop`, without the UAC
-  prompt; the elevated call is the one the install uses. The shutdown, the
+  see above; files and winget have had no input yet. The shutdown, the
   update and the compaction themselves have not been run.
 * the WSL health checks in CI, which skips them, as they run only inside
   WSL; they passed in the real run, and their `wsl.exe --version` parsing
