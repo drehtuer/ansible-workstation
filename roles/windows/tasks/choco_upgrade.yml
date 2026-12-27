@@ -28,6 +28,9 @@
       (?i)^({{ windows_choco_upgrade_exclude
       | map('regex_escape') | join('|') }})\|
 
+# Single backslashes are right here: Ansible escapes them in a template's
+# string literals before Jinja2 reads those.  Doubled ones would be printed
+# as they stand.
 - name: Report the Chocolatey upgrades
   ansible.builtin.debug:
     msg: >-
