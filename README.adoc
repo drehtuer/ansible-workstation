@@ -50,7 +50,7 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Bootstrap
 | `scripts/install-uv.sh` (standalone, idempotent) and `scripts/bootstrap.sh`
-  (project virtualenv + Galaxy content).
+  (project virtualenv + Ansible collections).
 
 | Inventory
 | One host: this machine, under its own name (`inventory/hosts.py`). No
@@ -276,7 +276,7 @@ Ordered roughly by dependency.
   would add a heavy dependency for the same result.
 * *A Makefile.* Replaced by Invoke, see <<testing>>.
 * *Dependabot version updates.* Dependabot cannot see a version inside a
-  role variable or a `gem install` line, nor the Galaxy requirements;
+  role variable or a `gem install` line, nor the Ansible collections;
   Renovate covers all of them from one file, see <<pins>>.
 * *Ubuntu 24.04.* Dropped: 26.04 is the current LTS and the default, and
   a second release cost a second converge on every change. The playbook
@@ -361,10 +361,23 @@ Why this and not a bare `requirements.txt`:
 [NOTE]
 ====
 The Ansible ecosystem does not read tool configuration from `pyproject.toml`.
-`ansible-lint` uses `.ansible-lint`, `yamllint` uses `.yamllint`, and Galaxy
-content is declared in `requirements.yml`. `pyproject.toml` owns the *Python
-dependencies*; `ruff` uses `ruff.toml`.
+`ansible-lint` uses `.ansible-lint`, `yamllint` uses `.yamllint`, and the
+collections are declared in `requirements.yml`. `pyproject.toml` owns the
+*Python dependencies*; `ruff` uses `ruff.toml`.
 ====
+
+[#collections]
+=== Ansible collections
+
+`requirements.yml` installs `ansible.posix` and `community.general` from
+their GitHub repositories, each at an exact release tag. `ansible-galaxy`
+still does the installing, but Ansible Galaxy, the server, is not involved:
+when it was down for hours in December 2026, CI could not start its checks.
+
+A collection's own dependencies are looked up on Galaxy unless they are
+listed too. That is why `community.library_inventory_filtering` is there,
+which `community.general` needs. When an update adds a dependency, add it to
+the file.
 
 [#interpreter]
 === Two Pythons: the controller's and the modules'
@@ -403,7 +416,7 @@ and does nothing.
 
 `scripts/bootstrap.sh`::
 Calls `install-uv.sh`, resolves `uv.lock` if it is missing, runs `uv sync`, and
-installs the Galaxy requirements. If `npm` is present it also runs `npm ci`,
+installs the Ansible collections. If `npm` is present it also runs `npm ci`,
 which is how the devcontainer ends up with Antora; on a bare WSL distro that
 step is skipped rather than failing. It is the devcontainer's
 `postCreateCommand`.
@@ -581,7 +594,7 @@ throwaway converge tests only.
 <7> Pins the full transitive tree; regenerate with `invoke lock`.
 <8> Exported from `uv.lock` for `uv`-less bootstrap and for the converge
     container.
-<9> Ansible Galaxy collections and roles — unrelated to Python deps.
+<9> Ansible collections — unrelated to Python deps.
 <10> Antora site definition, see <<documentation>>.
 <11> Pins Antora. It is a documentation dependency; nothing the playbooks
      install needs Node.
@@ -595,7 +608,7 @@ throwaway converge tests only.
 <18> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
 <19> Windows tasks driven through WSL interop.
 <20> Standalone `uv` installer for the host.
-<21> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
+<21> Project setup: `uv`, the virtualenv and the collections; ends with the
      next steps.
 <22> The converge script CI runs.
 <23> The Antora component: one module, `ROOT`, unversioned.
@@ -1505,7 +1518,7 @@ CI runs *those same tasks*. There is no CI-only command.
 | Task | Purpose
 
 | `invoke setup`
-| Create `.venv` from the lock file and install Galaxy requirements
+| Create `.venv` from the lock file and install the Ansible collections
 
 | `invoke lint`
 | `lock-check` and `leaks`, then `yamllint`, `ansible-lint`, `ruff check`,
@@ -1722,6 +1735,10 @@ one like any other change.
 | `package-lock.json`, GitHub Actions
 | natively
 
+| `requirements.yml`
+| natively, from the collections' GitHub tags, as one `Ansible collections`
+  pull request
+
 | the build container (`ghcr.io/drehtuer/ansible`), pinned by digest in
   `.devcontainer/devcontainer.json` and the workflows' `container:`
 | natively, as one `build container` pull request, without the 14-day wait:
@@ -1748,10 +1765,10 @@ here as a new digest.
 Three settings shape what arrives. A release has to be *14 days old* before
 it is proposed, so a broken or withdrawn one has usually been replaced by
 then; security fixes skip that wait. Updates come *once a week*, Monday
-morning UTC, grouped — the Python toolchain, Antora, the GitHub Actions,
-the build container — and the transitive dependencies in both lock files
-move once a month. Commit subjects follow the conventional style,
-`chore(deps): …`.
+morning UTC, grouped — the Python toolchain, Antora, the GitHub Actions, the
+Ansible collections, the build container — and the transitive dependencies
+in both lock files move once a month. Commit subjects follow the
+conventional style, `chore(deps): …`.
 
 Two pins need a hand on the Renovate branch:
 

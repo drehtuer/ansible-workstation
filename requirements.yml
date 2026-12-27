@@ -1,6 +1,16 @@
 ---
+# From GitHub at a release tag, not from Ansible Galaxy: see README,
+# "Ansible collections".  Every dependency of a collection has to be listed
+# as well, or the install asks Galaxy for it.
 collections:
-  - name: ansible.posix
-    version: ">=1.6.0"
-  - name: community.general
-    version: ">=10.0.0"
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: 2.2.2
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 14.1.0
+  # Needed by community.general.  One line, or Renovate does not see it.
+  # yamllint disable-line rule:line-length
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5

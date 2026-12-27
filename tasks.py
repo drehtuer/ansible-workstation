@@ -44,7 +44,7 @@ SITE_DIR = ROOT / "build" / "site"
 
 @task
 def setup(c: Context) -> None:
-    """Create the virtual environment and install Galaxy requirements."""
+    """Create the virtual environment and install the collections."""
     c.run("uv sync", pty=True)
     c.run("uv run ansible-galaxy install -r requirements.yml", pty=True)
 

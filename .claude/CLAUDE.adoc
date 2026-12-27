@@ -395,7 +395,10 @@ checks rather than switching audits off:
 * `pyproject.toml` declares Python dependencies.
   `ansible-core` is a runtime dependency; `ansible-lint`, `yamllint`, `ruff` and
   `invoke` belong to the `dev` dependency group.
-* Galaxy collections belong in `requirements.yml`, never in `pyproject.toml`.
+* Ansible collections belong in `requirements.yml`, never in `pyproject.toml`:
+  from GitHub, at an exact tag, with each collection's own dependencies
+  listed, so that no install needs Ansible Galaxy. See README, _Ansible
+  collections_.
 * After changing dependencies: run `invoke lock` and commit both `uv.lock` and
   `requirements.txt`. `invoke lint` runs `lock-check`, which fails while
   the two disagree — the case Renovate leaves behind when it bumps a runtime
@@ -551,8 +554,9 @@ line. `uv.lock`, `requirements.txt` and `package-lock.json` are exempt as
 generated files, vendored `*.hbs` as copies, and `.claude/skills/`,
 `.pre-commit-config.yaml` and the workflows listed in `.yamllint` because
 ansible-github overwrites them. The other exceptions are pins that cannot
-wrap: a pinned action, `uses: owner/action@<sha> # v1.2.3`, and a container
-image pinned by digest, `image: <name>@sha256:<digest>`. When one runs
+wrap: a pinned action, `uses: owner/action@<sha> # v1.2.3`, a container
+image pinned by digest, `image: <name>@sha256:<digest>`, and a collection's
+GitHub URL in `requirements.yml`. When one runs
 long, put `# yamllint disable-line rule:line-length` on the line above it. In
 `devcontainer.json`, where JSON offers no way to wrap a string, the image and
 the `workspaceMount` lines end in `// editorconfig-checker-disable-line`.
