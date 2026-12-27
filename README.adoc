@@ -1359,8 +1359,9 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
 | none
 
 | Applications
-| `winget` preferred (user scope works unelevated); Chocolatey for packages
-  `winget` lacks, see <<chocolatey>>
+| Chocolatey, so that one command upgrades everything, see <<chocolatey>>;
+  `winget` in user scope for what Chocolatey lacks or what must install
+  without elevation
 | `winget` none; Chocolatey one UAC prompt per run
 |===
 

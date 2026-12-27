@@ -584,9 +584,12 @@ than inline.
 * `site.yml` may *read* WSL state through interop — the health checks call
   `wsl.exe --version` — but must not change anything on the Windows side;
   that is what `manage_windows` gates.
-* Prefer `winget` user-scope installs. Chocolatey needs elevation, which WSL
-  interop cannot obtain silently — it raises an interactive UAC prompt. Anything
-  Chocolatey-based carries the `interactive` tag, and the task name says so.
+* Applications come from Chocolatey (`windows_choco_packages`), so that one
+  command upgrades them all. `winget` in user scope is for what Chocolatey
+  lacks or what must install without elevation. Chocolatey needs elevation,
+  which WSL interop cannot obtain silently — it raises an interactive UAC
+  prompt. Anything Chocolatey-based carries the `interactive` tag, and the
+  task name says so.
 * POSIX modes do not apply on NTFS. Files that need restrictive permissions —
   SSH keys above all — must have their ACLs set with `icacls`; a `mode:` on a
   `/mnt/c` path is meaningless.
