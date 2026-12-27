@@ -7,44 +7,90 @@ windows_powershell: >-
 # Set restrict_acl: true for anything the Windows OpenSSH client must accept.
 windows_files: []
 
-# Fira Code for the programs that run on Windows, Terminal above all: the
-# fonts role installs its Nerd Font inside WSL, where Windows does not look.
-# Pinned with the checksum of the archive; the release publishes none, so
-# `uv run invoke checksums` downloads the archive and computes it.
-# renovate: datasource=github-releases depName=tonsky/FiraCode
-windows_fira_code_version: "6.2"
-windows_fira_code_sha256: >-
-  0949915ba8eb24d89fd93d10a7ff623f42830d7c5ffc3ecbf960e4ecad3e3e79
-windows_fira_code_url: >-
-  https://github.com/tonsky/FiraCode/releases/download/{{
-  windows_fira_code_version }}/Fira_Code_v{{ windows_fira_code_version }}.zip
-windows_fira_code_dir: >-
-  {{ ansible_facts.env.HOME }}/.cache/fira-code/{{
-  windows_fira_code_version }}
+# The Fira Code Nerd Font for the programs that run on Windows, Terminal
+# above all.  Windows does not look inside WSL, so the files the fonts role
+# of site.yml put there are copied over: one download, one version.
+#
+# The Mono variant, because only its files carry the fixed-pitch flag:
+# Terminal warns that any other one is not monospace.  Its icons are one cell
+# wide instead of two.
+windows_fonts_dir: "{{ ansible_facts.env.HOME }}/.local/share/fonts"
 
 # Font files installed per user -- no elevation required.  `name` is the
 # value Windows registers the font under, `source` a WSL path.
 windows_fonts:
-  - name: Fira Code Regular (TrueType)
-    file: FiraCode-Regular.ttf
-    source: "{{ windows_fira_code_dir }}/ttf/FiraCode-Regular.ttf"
-  - name: Fira Code Bold (TrueType)
-    file: FiraCode-Bold.ttf
-    source: "{{ windows_fira_code_dir }}/ttf/FiraCode-Bold.ttf"
+  - name: FiraCode Nerd Font Mono Reg (TrueType)
+    file: FiraCodeNerdFontMono-Regular.ttf
+    source: "{{ windows_fonts_dir }}/FiraCodeNerdFontMono-Regular.ttf"
+  - name: FiraCode Nerd Font Mono Bold (TrueType)
+    file: FiraCodeNerdFontMono-Bold.ttf
+    source: "{{ windows_fonts_dir }}/FiraCodeNerdFontMono-Bold.ttf"
 
 # Packages installed with winget in user scope -- no elevation required.
 windows_winget_packages: []
 
-# Packages installed with Chocolatey.  These REQUIRE elevation and raise an
-# interactive UAC prompt, so they are tagged 'interactive' and skipped by
-# default in unattended runs.
-windows_choco_packages: []
+# Chocolatey itself has to be installed already.
+windows_choco: /mnt/c/ProgramData/chocolatey/bin/choco.exe
+
+# Packages to install with Chocolatey, by id.  Only missing ones are
+# installed, all of them behind one UAC prompt.  This is what every machine
+# gets.  Dependencies are left to Chocolatey, drivers and hardware tools to
+# whoever sets up the machine, and applications that say something about
+# their user to the dotfiles repository, which installs those itself.
+windows_choco_packages:
+  # Utilities
+  - 7zip.install
+  - cpu-z.install
+  - gpu-z
+  - rufus
+  - treesizefree
+  # Browsers
+  - firefox
+  - googlechrome
+  # Documents, passwords
+  - calibre
+  - keepassxc
+  - sumatrapdf.install
+  # Graphics
+  - gimp
+  - irfanview
+  - irfanviewplugins
+  - paint.net
+  # Audio and video
+  - mpvio.install
+  - obs-studio.install
+  # Development and network.  Node.js and Python for programs that run on
+  # Windows itself; the nodejs and python roles only serve WSL.
+  - adb
+  - gh
+  - git.install
+  - nodejs-lts
+  - powershell-core
+  - python312
+  - usbipd
+  - wireguard
+  - wireshark
+
+# Packages `--tags windows_choco_upgrade` leaves alone.  One that another
+# package depends on can still move with it; `choco pin` prevents that too.
+windows_choco_upgrade_exclude: []
+
+# What a package looks like in Chocolatey's --limit-output.  Everything else
+# it prints, warnings above all, is not one.
+windows_choco_line: '^[A-Za-z0-9][A-Za-z0-9._-]*\|'
 
 # The font of every Windows Terminal profile that does not set its own.
 # Terminal draws Fira Code's ligatures without being told to.
 windows_terminal_font:
-  face: Fira Code
+  face: FiraCode Nerd Font Mono
   size: 11
+# Other names of Fira Code: what this role used to set, and what older Nerd
+# Fonts called themselves.  A profile naming one of them moves on to the
+# font above; any other font set by hand stays.
+windows_terminal_former_fonts:
+  - Fira Code
+  - FiraCode NF
+  - FiraCode Nerd Font
 
 # Windows Terminal: the profiles at the top of the new-tab menu, in this
 # order.  Every other profile stays, below them.

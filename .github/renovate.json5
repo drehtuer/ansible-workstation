@@ -54,6 +54,11 @@
       groupName: 'GitHub Actions',
     },
     {
+      // One of them depends on another, so they move together.
+      matchManagers: ['ansible-galaxy'],
+      groupName: 'Ansible collections',
+    },
+    {
       // chezmoi tags its releases v2.74.1; chezmoi_version holds 2.74.1.
       matchDepNames: ['twpayne/chezmoi'],
       extractVersion: '^v(?<version>.+)$',
@@ -65,7 +70,6 @@
         'twpayne/chezmoi',
         'ryanoasis/nerd-fonts',
         'astral-sh/uv',
-        'tonsky/FiraCode',
       ],
       prBodyNotes: [
         '**Checksums:** run `uv run invoke checksums` on this branch and \

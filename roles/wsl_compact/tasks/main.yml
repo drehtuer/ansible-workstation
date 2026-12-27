@@ -23,8 +23,12 @@
 
     # The registry lookup Microsoft documents for this, in
     # https://learn.microsoft.com/en-us/windows/wsl/disk-space
+    #
+    # expand_argument_vars is off because the module would otherwise replace
+    # PowerShell's $_ with the shell variable of that name.
     - name: Locate the distro's virtual disk
       ansible.builtin.command:
+        expand_argument_vars: false
         argv:
           - "{{ wsl_compact_powershell }}"
           - -NoProfile

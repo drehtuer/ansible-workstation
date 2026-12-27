@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Prepare a machine to run these playbooks: install uv (via install-uv.sh),
-# create the project virtualenv, and fetch Galaxy content.
+# create the project virtualenv, and fetch the Ansible collections.
 #
 # Never touches the system python -- Ubuntu 24.04+ refuses that under PEP 668.
 set -euo pipefail
@@ -30,7 +30,7 @@ fi
 log "Creating the virtualenv from uv.lock"
 uv sync
 
-log "Installing Ansible Galaxy requirements"
+log "Installing the Ansible collections"
 uv run ansible-galaxy install -r requirements.yml
 
 # The documentation toolchain.  Antora is installed from npm, which

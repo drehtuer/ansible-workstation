@@ -1,0 +1,67 @@
+---
+# Reading needs no elevation, so what is missing is worked out first and the
+# UAC prompt only appears when there is something to install.
+
+# The names end up on the command line of an elevated process.
+- name: Assert that the Chocolatey package names are plain identifiers
+  ansible.builtin.assert:
+    that:
+      - windows_choco_packages
+        | reject('match', '^[A-Za-z0-9][A-Za-z0-9._-]*$') | length == 0
+    fail_msg: windows_choco_packages may only hold Chocolatey package ids.
+    quiet: true
+
+- name: List the installed Chocolatey packages
+  ansible.builtin.command:
+    argv: ["{{ windows_choco }}", list, --limit-output]
+  register: windows_choco_list
+  changed_when: false
+  check_mode: false
+
+- name: Work out which Chocolatey packages are missing
+  ansible.builtin.set_fact:
+    windows_choco_missing: >-
+      {{ windows_choco_packages | map('lower') | unique
+      | difference(windows_choco_list.stdout_lines
+      | select('match', windows_choco_line)
+      | map('split', '|') | map('first') | map('lower') | list) }}
+
+- name: Report the Chocolatey packages to install
+  ansible.builtin.debug:
+    var: windows_choco_missing
+  when: windows_choco_missing | length > 0
+
+- name: Install the missing Chocolatey packages
+  ansible.builtin.import_tasks: choco_elevated.yml
+  vars:
+    windows_choco_args: >-
+      {{ ['install'] + windows_choco_missing + ['--yes', '--no-progress'] }}
+  when: windows_choco_missing | length > 0
+
+# The exit status alone does not tell: it can be 0 without a package.
+- name: List the Chocolatey packages after installing
+  ansible.builtin.command:
+    argv: ["{{ windows_choco }}", list, --limit-output]
+  register: windows_choco_after
+  changed_when: false
+  when:
+    - windows_choco_missing | length > 0
+    - not ansible_check_mode
+
+- name: Assert that every Chocolatey package arrived
+  ansible.builtin.assert:
+    that:
+      - windows_choco_absent | length == 0
+    fail_msg: >-
+      Chocolatey did not install {{ windows_choco_absent | join(', ') }}; see
+      C:\ProgramData\chocolatey\logs\chocolatey.log.
+    quiet: true
+  vars:
+    windows_choco_absent: >-
+      {{ windows_choco_missing
+      | difference(windows_choco_after.stdout_lines
+      | select('match', windows_choco_line)
+      | map('split', '|') | map('first') | map('lower') | list) }}
+  when:
+    - windows_choco_missing | length > 0
+    - not ansible_check_mode

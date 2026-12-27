@@ -50,7 +50,7 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
 
 | Bootstrap
 | `scripts/install-uv.sh` (standalone, idempotent) and `scripts/bootstrap.sh`
-  (project virtualenv + Galaxy content).
+  (project virtualenv + Ansible collections).
 
 | Inventory
 | One host: this machine, under its own name (`inventory/hosts.py`). No
@@ -66,8 +66,8 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   `nodejs`, `claude`, `network`, `python`, `android`, `browser`, `kvm`,
   `cuda` on the Linux side; `wslconfig` and `windows` on the Windows side;
   `wsl_compact`, `wsl_update` and `wsl_shutdown` on request only. All but
-  `windows`, which sets up Windows Terminal and Fira Code and whose other
-  inputs are still empty, install the real toolset — see <<toolset>>.
+  `windows`, whose `windows_files` and `windows_winget_packages` are still
+  empty, install the real toolset — see <<toolset>>.
 
 | Personal data
 | None. Personal settings live in the dotfiles repository; `gitleaks` and
@@ -179,13 +179,20 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   host's CPU model, where TCG shows its own. In a container, which has no
   `/dev/kvm`, only the installation and the warning for its absence are
   exercised.
+* The interop repair, on a real WSL host whose `WSLInterop` entry was gone:
+  `--tags wsl_interop` restarted `systemd-binfmt`, the entry came back and
+  `wsl.exe` started again. After that, the check in both `site.yml` and
+  `windows.yml` reported `changed=0`.
+* Installing with Chocolatey, from a real WSL host: `--tags windows_choco`
+  found one listed package missing, installed it through the UAC prompt and
+  saw it arrive. A second look reported `changed=0` without a prompt.
 * Windows Terminal, from a real WSL host: against copies of `settings.json`,
   missing profiles are added, an existing one keeps its own settings and the
   others move below; against the real file, already in order, the font was
   set. A second pass reported `changed=0` each time.
 * The per-user font installation on Windows: a font under a test name was
-  copied and registered, and a second pass reported `changed=0`. Fira Code
-  itself was already installed for all users there and was left alone.
+  copied and registered, and a second pass reported `changed=0`. The Nerd
+  Font went the same way, and Terminal's real settings moved to it.
 * Python syntax, shell syntax and YAML/JSON parsing.
 
 .What is not verified
@@ -197,15 +204,18 @@ everything else has run only in containers, as root. Still untested:
   root, in a container
 * everything in `roles/windows`, `roles/wslconfig`, `roles/wsl_compact`,
   `roles/wsl_update` and `roles/wsl_shutdown`, which need a Windows host and
-  cannot run in CI at all. The distro's VHD path lookup was run by hand on a
-  real WSL host and returns the right file, and a process started the way the
-  shutdown is scheduled was seen to outlive the call that started it.
+  cannot run in CI at all. The task that looks up the distro's VHD was run on
+  its own on a real WSL host and returns the right file, and a process started
+  the way the shutdown is scheduled was seen to outlive the call that started
+  it.
   `playbooks/windows.yml` has run on a real WSL host: `wslconfig` amended an
   existing `.wslconfig` key by key, kept a key it does not manage, and a
   second pass reported `changed=0`, while `windows`, with every input empty,
   only resolved the profile path. Windows Terminal and the fonts came later,
-  see above; files, winget and Chocolatey have had no input yet. The shutdown,
-  the update and the compaction themselves have not been run.
+  see above; files and winget have had no input yet. A Chocolatey upgrade has
+  only been previewed with `--check` and run with `--noop`, without the UAC
+  prompt; the elevated call is the one the install uses. The shutdown, the
+  update and the compaction themselves have not been run.
 * the WSL health checks in CI, which skips them, as they run only inside
   WSL; they passed in the real run, and their `wsl.exe --version` parsing
   was checked by hand against WSL 3.0.5
@@ -258,11 +268,15 @@ Ordered roughly by dependency.
   templating syntax and a second source of truth. Installing chezmoi for the
   *separate* dotfiles repository is a different thing, and is done, see
   <<chezmoi>>.
+* *Installing personal Windows applications from here*, with their list read
+  from a file the dotfiles repository writes. That would leave a hook for
+  personal data in a public repository; the dotfiles repository installs
+  them itself.
 * *Molecule.* The converge task drives a throwaway container directly; Molecule
   would add a heavy dependency for the same result.
 * *A Makefile.* Replaced by Invoke, see <<testing>>.
 * *Dependabot version updates.* Dependabot cannot see a version inside a
-  role variable or a `gem install` line, nor the Galaxy requirements;
+  role variable or a `gem install` line, nor the Ansible collections;
   Renovate covers all of them from one file, see <<pins>>.
 * *Ubuntu 24.04.* Dropped: 26.04 is the current LTS and the default, and
   a second release cost a second converge on every change. The playbook
@@ -347,10 +361,23 @@ Why this and not a bare `requirements.txt`:
 [NOTE]
 ====
 The Ansible ecosystem does not read tool configuration from `pyproject.toml`.
-`ansible-lint` uses `.ansible-lint`, `yamllint` uses `.yamllint`, and Galaxy
-content is declared in `requirements.yml`. `pyproject.toml` owns the *Python
-dependencies*; `ruff` uses `ruff.toml`.
+`ansible-lint` uses `.ansible-lint`, `yamllint` uses `.yamllint`, and the
+collections are declared in `requirements.yml`. `pyproject.toml` owns the
+*Python dependencies*; `ruff` uses `ruff.toml`.
 ====
+
+[#collections]
+=== Ansible collections
+
+`requirements.yml` installs `ansible.posix` and `community.general` from
+their GitHub repositories, each at an exact release tag. `ansible-galaxy`
+still does the installing, but Ansible Galaxy, the server, is not involved:
+when it was down for hours in December 2026, CI could not start its checks.
+
+A collection's own dependencies are looked up on Galaxy unless they are
+listed too. That is why `community.library_inventory_filtering` is there,
+which `community.general` needs. When an update adds a dependency, add it to
+the file.
 
 [#interpreter]
 === Two Pythons: the controller's and the modules'
@@ -389,7 +416,7 @@ and does nothing.
 
 `scripts/bootstrap.sh`::
 Calls `install-uv.sh`, resolves `uv.lock` if it is missing, runs `uv sync`, and
-installs the Galaxy requirements. If `npm` is present it also runs `npm ci`,
+installs the Ansible collections. If `npm` is present it also runs `npm ci`,
 which is how the devcontainer ends up with Antora; on a bare WSL distro that
 step is skipped rather than failing. It is the devcontainer's
 `postCreateCommand`.
@@ -567,7 +594,7 @@ throwaway converge tests only.
 <7> Pins the full transitive tree; regenerate with `invoke lock`.
 <8> Exported from `uv.lock` for `uv`-less bootstrap and for the converge
     container.
-<9> Ansible Galaxy collections and roles — unrelated to Python deps.
+<9> Ansible collections — unrelated to Python deps.
 <10> Antora site definition, see <<documentation>>.
 <11> Pins Antora. It is a documentation dependency; nothing the playbooks
      install needs Node.
@@ -581,7 +608,7 @@ throwaway converge tests only.
 <18> The CUDA toolkit for WSL and PyTorch on top of it, see <<cuda>>.
 <19> Windows tasks driven through WSL interop.
 <20> Standalone `uv` installer for the host.
-<21> Project setup: `uv`, the virtualenv and Galaxy content; ends with the
+<21> Project setup: `uv`, the virtualenv and the collections; ends with the
      next steps.
 <22> The converge script CI runs.
 <23> The Antora component: one module, `ROOT`, unversioned.
@@ -1265,7 +1292,7 @@ also covers `FiraCode Nerd Font Mono SemBd` and the other seventeen faces.
 This installs the font *inside* WSL, which is what Linux GUI applications and
 WSLg see. A terminal running on Windows — Windows Terminal, VS Code — reads
 fonts installed on *Windows*, and this does not touch those. The `windows`
-role installs plain Fira Code there, see <<windows-terminal>>.
+role copies the font over there, see <<windows-terminal>>.
 ====
 
 [#separation]
@@ -1306,7 +1333,8 @@ What follows from that:
 * personal settings belong to the dotfiles repository, which chezmoi applies
   and which keeps them encrypted there. That includes `~/.gitconfig`: the
   `git` role writes its defaults to `/etc/gitconfig` instead, so the two
-  never edit the same file
+  never edit the same file. Personal Windows applications are listed and
+  installed from there too, see <<chocolatey>>
 * the account the playbook provisions is the one running it, never a name
   written down here
 
@@ -1334,9 +1362,9 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
 | none
 
 | Fonts
-| Fira Code, per user: into `%LOCALAPPDATA%\Microsoft\Windows\Fonts` plus an
-  `HKCU` registry entry; left alone when already installed for this user or
-  for all of them
+| The Fira Code Nerd Font Mono the `fonts` role installed in WSL, per user: into
+  `%LOCALAPPDATA%\Microsoft\Windows\Fonts` plus an `HKCU` registry entry; left
+  alone when already installed for this user or for all of them
 | none
 
 | Windows Terminal
@@ -1344,10 +1372,55 @@ Second topic, opt-in, driven *from WSL* through interop. Disabled by default
 | none
 
 | Applications
-| `winget` preferred (user scope works unelevated); Chocolatey for packages
-  `winget` lacks
-| see below
+| Chocolatey, so that one command upgrades everything, see <<chocolatey>>;
+  `winget` in user scope for what Chocolatey lacks or what must install
+  without elevation
+| `winget` none; Chocolatey one UAC prompt per run
 |===
+
+[#chocolatey]
+=== Chocolatey: installing and upgrading applications
+
+Chocolatey itself has to be there already. `windows_choco_packages` lists
+what every machine gets, by package id: general applications, and Node.js and
+Python for programs that run on Windows itself. Dependencies are not listed,
+Chocolatey pulls them in.
+Drivers and hardware tools depend on the machine; install those when setting
+it up. PowerShell 7 is on the list because Windows Terminal's profiles need
+it, see <<windows-terminal>>.
+
+[source,bash]
+----
+uv run ansible-playbook playbooks/windows.yml -e manage_windows=true \
+  --tags windows_choco                  # install what is missing
+uv run ansible-playbook playbooks/windows.yml -e manage_windows=true \
+  --tags windows_choco_upgrade          # upgrade what is outdated
+----
+
+Add `--check` to either to see what it would do, without a UAC prompt.
+
+* *Install* compares the list with what is installed. When nothing is
+  missing there is no prompt and nothing is reported as changed. It never
+  upgrades and never uninstalls.
+* *Upgrade* runs only when its tag is named, never as part of a normal run.
+  It covers everything Chocolatey manages, listed or not, and shows the old
+  and the new version of each package first. `windows_choco_upgrade_exclude`
+  leaves packages out; one that another package depends on can still move
+  along, which `choco pin` prevents. Install parameters are not remembered
+  unless Chocolatey's `useRememberedArgumentsForUpgrades` is on.
+
+Reading the package lists needs no elevation. Everything that changes goes
+into one elevated `choco.exe`, so there is one UAC prompt however many
+packages are involved, and Chocolatey's own window shows the progress.
+`--skip-tags interactive` leaves both out of an unattended run.
+
+The `chocolatey.chocolatey` collection is not used: its modules run on a
+Windows target reached over WinRM or SSH, and this repository has neither.
+
+Applications that say something about their user are not listed here, because
+this repository is public. The dotfiles repository keeps that list encrypted
+and installs them itself, when chezmoi is applied on Windows. The upgrade
+above covers them all the same.
 
 [#windows-terminal]
 === Windows Terminal: profile order and font
@@ -1363,11 +1436,15 @@ uv run ansible-playbook playbooks/windows.yml -e manage_windows=true \
   --tags windows_terminal               # just Terminal and its font
 ----
 
-The font is Fira Code 11 (`windows_terminal_font`), as the default for all
-profiles and once more on the Ubuntu profile, because the one WSL supplies
-brings Ubuntu Sans Mono along and that beats the default. Terminal draws the
-ligatures without being told to. The role installs the font from the
-upstream release, pinned to a version and a SHA-256.
+The font is FiraCode Nerd Font Mono 11 (`windows_terminal_font`), as the
+default for all profiles and once more on the Ubuntu profile, because the
+one WSL supplies brings Ubuntu Sans Mono along and that beats the default.
+It is the Mono variant because only its files are flagged as fixed pitch;
+Terminal warns that any other one is not monospace. Terminal draws the
+ligatures without being told to. The font files come from WSL, where the
+`fonts` role of `site.yml` put them, so both sides have the same version;
+run `site.yml` first. A profile that names Fira Code under another name
+(`windows_terminal_former_fonts`) moves on to this one.
 
 Of those three profiles, only the order, the names and the visibility are
 enforced. Colours, a font of its own and anything else set on a profile by
@@ -1381,8 +1458,7 @@ Ubuntu profile, so the role reads it from the registry.
 
 It needs PowerShell 7 on Windows, a WSL that registers Terminal profiles,
 and a Terminal that has been started once; it fails with a message when
-either of the first two is missing. Unpacking the font needs `unzip`, so run
-`site.yml` first. Comments in `settings.json` are not
+either of the first two is missing. Comments in `settings.json` are not
 supported: the file has to be plain JSON.
 
 [#wslconfig]
@@ -1442,7 +1518,7 @@ CI runs *those same tasks*. There is no CI-only command.
 | Task | Purpose
 
 | `invoke setup`
-| Create `.venv` from the lock file and install Galaxy requirements
+| Create `.venv` from the lock file and install the Ansible collections
 
 | `invoke lint`
 | `lock-check` and `leaks`, then `yamllint`, `ansible-lint`, `ruff check`,
@@ -1659,6 +1735,10 @@ one like any other change.
 | `package-lock.json`, GitHub Actions
 | natively
 
+| `requirements.yml`
+| natively, from the collections' GitHub tags, as one `Ansible collections`
+  pull request
+
 | the build container (`ghcr.io/drehtuer/ansible`), pinned by digest in
   `.devcontainer/devcontainer.json` and the workflows' `container:`
 | natively, as one `build container` pull request, without the 14-day wait:
@@ -1685,19 +1765,17 @@ here as a new digest.
 Three settings shape what arrives. A release has to be *14 days old* before
 it is proposed, so a broken or withdrawn one has usually been replaced by
 then; security fixes skip that wait. Updates come *once a week*, Monday
-morning UTC, grouped — the Python toolchain, Antora, the GitHub Actions,
-the build container — and the transitive dependencies in both lock files
-move once a month. Commit subjects follow the conventional style,
-`chore(deps): …`.
+morning UTC, grouped — the Python toolchain, Antora, the GitHub Actions, the
+Ansible collections, the build container — and the transitive dependencies
+in both lock files move once a month. Commit subjects follow the
+conventional style, `chore(deps): …`.
 
 Two pins need a hand on the Renovate branch:
 
 * *A SHA-256 next to the version* — chezmoi, the fonts and uv. Renovate
   raises the version but cannot compute the checksum, so converge fails
   until `uv run invoke checksums` has rewritten it from the release's own
-  checksums file. The pull request says so. Fira Code's release has no such
-  file, so the task computes the checksum from the archive; converge never
-  runs the `windows` role, so there only that task notices a stale one.
+  checksums file. The pull request says so.
 * *`requirements.txt`* is exported from `uv.lock`, and Renovate cannot run
   the export. A bump that reaches the runtime dependencies fails
   `invoke lint` — `lock-check` — until `uv run invoke lock` has
@@ -1770,8 +1848,9 @@ first, so a converge can never write back into the checkout.
 [#wsl-check]
 === Health checks
 
-Every `site.yml` run inside WSL starts with a few read-only checks, which
-`--tags wsl_check` runs on their own:
+Every `site.yml` run inside WSL starts with a few checks, which
+`--tags wsl_check` runs on their own. They only read, after the first step
+has made sure that Windows programs start at all, see <<wsl-interop>>:
 
 [cols="1,1,2", options="header"]
 |===
@@ -1798,6 +1877,33 @@ rather than by label, because the labels are localised.
 Outside WSL — the converge container, CI — the checks are skipped: a
 container on a WSL host shares its kernel, but has neither
 `WSL_DISTRO_NAME` nor the `WSLInterop` registration.
+
+[#wsl-interop]
+=== Interop repair
+
+Linux starts a Windows program only while the kernel's `binfmt_misc` table
+holds WSL's `WSLInterop` entry. Containers share that table with the host: a
+privileged one that boots systemd clears it, and from then on every `.exe`
+fails with `Exec format error`. No setting in `/etc/wsl.conf` prevents that;
+`protectBinfmt`, on by default, only covers the distro's own systemd.
+
+So `site.yml` and `windows.yml` both begin by looking for the entry. When it
+is missing they restart `systemd-binfmt.service`, for which WSL ships a
+drop-in that registers it again, and stop with a message if that did not
+help. With the entry in place nothing runs and nothing is reported as
+changed.
+
+The restart needs `become`. `invoke apply` asks for the password anyway;
+`windows.yml` otherwise needs none, so add `--ask-become-pass` when the
+entry is gone, or repair it on its own first:
+
+[source,bash]
+----
+uv run ansible-playbook playbooks/site.yml --tags wsl_interop \
+  --ask-become-pass
+----
+
+`playbooks/maintenance.yml` does not repair it.
 
 [#maintenance]
 === Maintenance: shutdown, update and disk compaction

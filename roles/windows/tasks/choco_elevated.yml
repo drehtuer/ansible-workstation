@@ -1,0 +1,57 @@
+---
+# Runs Chocolatey once, elevated, with the arguments the importing file gives
+# in windows_choco_args.  Interop can only elevate through -Verb RunAs, which
+# always raises a UAC prompt on the Windows desktop -- so everything a run
+# has to do goes into this one call.
+#
+# It waits for choco.exe itself: `Start-Process -Wait` would also wait for
+# whatever an installer leaves running, a freshly started tray program for
+# one, and never return.
+- name: Translate the Chocolatey path into a Windows path
+  ansible.builtin.command:
+    argv: [wslpath, -w, "{{ windows_choco }}"]
+  register: windows_choco_path
+  changed_when: false
+  check_mode: false
+
+# expand_argument_vars is off because the module would otherwise replace
+# PowerShell's $_ with the shell variable of that name.
+- name: Run Chocolatey elevated (raises an interactive UAC prompt)
+  ansible.builtin.command:
+    expand_argument_vars: false
+    argv:
+      - "{{ windows_powershell }}"
+      - -NoProfile
+      - -NonInteractive
+      - -Command
+      - >-
+        $ErrorActionPreference = 'Stop';
+        try {
+        $p = Start-Process -Verb RunAs -PassThru
+        -WorkingDirectory $env:SystemRoot
+        -FilePath '{{ windows_choco_path.stdout | trim }}'
+        -ArgumentList '{{ windows_choco_args | join("','") }}';
+        $null = $p.Handle;
+        $p.WaitForExit()
+        } catch {
+        [Console]::Error.WriteLine($_.Exception.Message); exit 1 };
+        exit $p.ExitCode
+  register: windows_choco_run
+  # A Linux exit status has eight bits, so 1641 and 3010 -- done, but Windows
+  # wants a restart -- arrive as their remainders, 105 and 194.
+  changed_when: windows_choco_run.rc in [0, 105, 194]
+  failed_when: false
+
+- name: Fail when Chocolatey did not succeed
+  ansible.builtin.fail:
+    msg: >-
+      Chocolatey ended with exit status {{ windows_choco_run.rc }}
+      {{ windows_choco_run.stderr | default('') | trim }}. The UAC prompt may
+      have been declined or timed out; otherwise see
+      C:\ProgramData\chocolatey\logs\chocolatey.log.
+  when: windows_choco_run.rc | default(0) not in [0, 105, 194]
+
+- name: Report that Windows needs a restart
+  ansible.builtin.debug:
+    msg: Chocolatey is done, but Windows has to restart to finish.
+  when: windows_choco_run.rc | default(0) in [105, 194]
