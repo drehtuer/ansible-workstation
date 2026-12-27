@@ -218,8 +218,10 @@ everything else has run only in containers, as root. Still untested:
   existing `.wslconfig` key by key, kept a key it does not manage, and a
   second pass reported `changed=0`, while `windows`, with every input empty,
   only resolved the profile path. Windows Terminal and the fonts came later,
-  see above; files and winget have had no input yet. The shutdown, the
-  update and the compaction themselves have not been run.
+  see above; files and winget have had no input yet. How the play reports an
+  upgrade in which some packages failed is known only from the code: it
+  should end with an error. The shutdown, the update and the compaction
+  themselves have not been run.
 * the WSL health checks in CI, which skips them, as they run only inside
   WSL; they passed in the real run, and their `wsl.exe --version` parsing
   was checked by hand against WSL 3.0.5
