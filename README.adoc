@@ -713,13 +713,15 @@ visible from where it sits.
 | chezmoi, the tool the separate dotfiles repository is applied with
 
 | `shell`
-| `bash-completion`, `fzf`, `ripgrep`, `screen`, `tmux`, `wl-clipboard` (the
-  Windows clipboard, through WSLg), and the login shell
+| `bash-completion`, `bat` (Ubuntu names the command `batcat`; an
+  alternative adds `bat`), `fzf`, `ripgrep`, `screen`, `tmux`,
+  `wl-clipboard` (the Windows clipboard, through WSLg), and the login shell
 
 | `git`
-| `git` and `git-lfs`, the forge CLIs `gh` (from GitHub's apt repository)
-  and `glab`, and system-wide git defaults in `/etc/gitconfig`, including
-  the LFS filters — `~/.gitconfig` is left to the dotfiles repository
+| `git` and `git-lfs`, `delta` for diffs (package `git-delta`; not set as
+  git's pager), the forge CLIs `gh` (from GitHub's apt repository) and
+  `glab`, and system-wide git defaults in `/etc/gitconfig`, including the
+  LFS filters — `~/.gitconfig` is left to the dotfiles repository
 
 | `editor`
 | `neovim` from the upstream PPA, the `vi` / `vim` alternatives, `xxd`, and

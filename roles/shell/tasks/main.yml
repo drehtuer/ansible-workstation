@@ -5,6 +5,14 @@
     name: "{{ shell_packages }}"
     state: present
 
+- name: Point the bat alternative at batcat
+  become: true
+  community.general.alternatives:
+    name: bat
+    link: /usr/bin/bat
+    path: "{{ shell_bat_path }}"
+    priority: "{{ shell_bat_alternatives_priority }}"
+
 - name: Set the login shell
   become: true
   ansible.builtin.user:

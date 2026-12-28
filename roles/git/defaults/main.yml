@@ -1,9 +1,14 @@
 ---
-# git itself, git-lfs and the two forge CLIs.  git, git-lfs and glab come
-# from the Ubuntu archive; gh comes from GitHub's own apt repository.
+# git itself, git-lfs, delta and the two forge CLIs.  All but gh come from
+# the Ubuntu archive; gh comes from GitHub's own apt repository.
+#
+# delta is packaged as git-delta; the archive's `delta` is an unrelated
+# tool.  It is only installed: making it git's pager is a personal choice,
+# which belongs in ~/.gitconfig.
 git_packages:
   - gh
   - git
+  - git-delta
   - git-lfs
   - glab
 
