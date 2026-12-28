@@ -1,11 +1,18 @@
 ---
 shell_packages:
   - bash-completion
+  - bat
   - fish
   - fzf
   - ripgrep
   - screen
   - tmux
   - wl-clipboard
+
+# Ubuntu installs bat's command as `batcat`; an alternative gives it its
+# upstream name back.
+shell_bat_path: /usr/bin/batcat
+shell_bat_alternatives_priority: 110
+
 # Set to e.g. /usr/bin/fish to change the login shell; empty leaves it alone.
 shell_default_shell: ""

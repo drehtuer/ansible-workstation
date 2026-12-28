@@ -39,7 +39,7 @@
 
 # No cache_valid_time: the source above may have just been added, and a
 # merely recent cache would not know about it.
-- name: Install git, git-lfs and the forge CLIs
+- name: Install git, git-lfs, delta and the forge CLIs
   become: true
   ansible.builtin.apt:
     name: "{{ git_packages }}"
