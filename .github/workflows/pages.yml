@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       # yamllint disable-line rule:line-length
-      image: ghcr.io/drehtuer/ansible:latest@sha256:309e0eda2a2f94248df115849b4f315eaab2da17ae187c9bad77f5480d48eb98
+      image: ghcr.io/drehtuer/ansible:latest@sha256:5100d88f3616a3b670911cf6d1fb4cd9d814310be2f0137156e9e836b2bb4b3c
     # configure-pages only reads the Pages settings.
     permissions:
       contents: read
