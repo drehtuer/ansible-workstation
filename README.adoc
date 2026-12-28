@@ -713,8 +713,9 @@ visible from where it sits.
 | chezmoi, the tool the separate dotfiles repository is applied with
 
 | `shell`
-| `bash-completion`, `fzf`, `ripgrep`, `screen`, `tmux`, `wl-clipboard` (the
-  Windows clipboard, through WSLg), and the login shell
+| `bash-completion`, `fish`, `fzf`, `ripgrep`, `screen`, `tmux`,
+  `wl-clipboard` (the Windows clipboard, through WSLg), and the login shell,
+  see <<fish>>
 
 | `git`
 | `git` and `git-lfs`, the forge CLIs `gh` (from GitHub's apt repository)
@@ -829,6 +830,28 @@ updates are applied by hand.
 This is the one task that legitimately reports *changed* on a converged host:
 a machine that has been running for a week has updates waiting, and saying
 otherwise would be a lie. Two runs back to back are still a no-op.
+
+[#fish]
+=== fish, and the login shell
+
+fish is installed next to bash, from the Ubuntu archive. The login shell
+stays as it is: `shell_default_shell` is empty, so type `fish` to start it
+and `exit` to return to bash. Started that way it inherits bash's
+environment, `PATH` included.
+
+To make it the login shell, set the variable for a run, and set it back
+with `/bin/bash`:
+
+[source,bash]
+----
+uv run ansible-playbook playbooks/site.yml --tags shell -K \
+  -e shell_default_shell=/usr/bin/fish
+----
+
+As a login shell fish reads neither `/etc/profile.d` nor `~/.profile`, so
+`~/.local/bin` and the CUDA toolkit have to be added to `PATH` by its own
+configuration. That is `~/.config/fish/`, which belongs to the dotfiles
+repository. Scripts keep their `#!` line and are not affected.
 
 === neovim, and the vi/vim alternatives
 
@@ -1271,9 +1294,10 @@ Windows provides no `libcuda` (no NVIDIA driver, or one too old: CUDA 13
 needs r580) and when a Linux driver's `libcuda` is already installed.
 
 `/etc/profile.d/cuda.sh` appends the toolkit's `bin` to `PATH` for login
-shells. zsh does not read `/etc/profile.d`; a zsh profile in the dotfiles
-repository has to add `/usr/local/cuda-<x.y>/bin` itself. The libraries are
-found without help: the toolkit registers them with `ldconfig`.
+shells. Neither zsh nor fish reads `/etc/profile.d`; as a login shell, either
+needs a profile in the dotfiles repository that adds
+`/usr/local/cuda-<x.y>/bin` itself. The libraries are found without help: the
+toolkit registers them with `ldconfig`.
 
 CUDA 13 no longer supports Maxwell, Pascal and Volta GPUs. Those need a 12.x
 `cuda_version` and a torch built for it. `enable_cuda: false` leaves out the
