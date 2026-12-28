@@ -834,7 +834,7 @@ otherwise would be a lie. Two runs back to back are still a no-op.
 
 The archive's neovim trails upstream by a release or more, so it comes from
 `ppa:neovim-ppa/unstable`, which builds for 26.04. Set
-`editor_neovim_ppa: ""` to stay on the archive package instead.
+`editor_neovim_from_ppa: false` to stay on the archive package instead.
 
 `vi` and `vim` are then pointed at `nvim` through *alternatives*, at priority
 110 against Ubuntu's 30 and below:
