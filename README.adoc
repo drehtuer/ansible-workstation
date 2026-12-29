@@ -130,7 +130,7 @@ Scaffolding is complete and self-consistent; the roles are deliberately thin.
   at 22 replaces the runtime with 22.23.2, and moving it back restores
   24.21.0 — then goes quiet again.
 * Group membership, in a container: the account that runs the playbook —
-  root, there — joins `docker`, `kvm`, `libvirt` and `incus-admin`, and a
+  root, there — joins `docker`, `kvm` and `libvirt`, and a
   second pass reports `changed=0`.
 * Markdown reaches the site: a `.md` page inside the component and a `.md`
   file lent from the repository root both render, and a missing `kramdoc`
@@ -226,9 +226,8 @@ everything else has run only in containers, as root. Still untested:
   WSL; they passed in the real run, and their `wsl.exe --version` parsing
   was checked by hand against WSL 3.0.5
 * enabling the docker and libvirt services — on the real host both were
-  enabled already — and the Incus socket and its initialisation, all
-  skipped where systemd is not the init system, and a container has no init
-  at all
+  enabled already — which is skipped where systemd is not the init system,
+  and a container has no init at all
 * the `cuda` role installing on a WSL host itself: on the real host it
   found the toolkit and the PyTorch venv already in place
 
@@ -293,6 +292,10 @@ Ordered roughly by dependency.
   WSL repository has neither problem, see <<cuda>>.
 * *Installing PyTorch with pip.* Every venv a role builds is built with
   `uv`, see <<python>>.
+* *Incus.* Installed for a while next to libvirt, then removed. With
+  mirrored networking its bridge cannot start a DHCP server while Windows'
+  Internet Connection Sharing holds UDP port 67 for the Hyper-V Default
+  Switch, and libvirt already covers VMs, see <<kvm>>.
 * *Configuring a Hyper-V switch* — a fixed subnet for WSL's NAT switch or for
   Hyper-V's Default Switch. Hyper-V is outside what this repository manages,
   and mirrored networking (see <<wslconfig>>) removes WSL's own subnet
@@ -757,9 +760,9 @@ visible from where it sits.
   Google's
 
 | `kvm`
-| QEMU, libvirt, `virt-install`, `virt-top`, OVMF and `kvm-ok`; Incus,
-  guestfs-tools and cloud-image-utils; membership in the `kvm`, `libvirt`
-  and `incus-admin` groups
+| QEMU, libvirt, `virt-install`, `virt-top`, OVMF and `kvm-ok`;
+  guestfs-tools and cloud-image-utils; membership in the `kvm` and `libvirt`
+  groups
 
 | `cuda`
 | The CUDA toolkit from NVIDIA's WSL repository, at the release PyTorch is
@@ -1143,10 +1146,9 @@ installs and the role prints a warning; QEMU then falls back to TCG
 emulation, which works, slowly.
 
 The account in `workstation_user` joins `kvm`, which opens `/dev/kvm`,
-`libvirt`, which opens the system libvirtd socket, and `incus-admin`, which
-opens the Incus socket. The account is read and checked exactly as for
-`docker` (see <<per-machine>>), and membership in `libvirt` and
-`incus-admin` is equivalent to root in the same way.
+and `libvirt`, which opens the system libvirtd socket. The account is read
+and checked exactly as for `docker` (see <<per-machine>>), and membership in
+`libvirt` is equivalent to root in the same way.
 `kvm_manage_groups: false` opts out.
 
 libvirtd listens on a unix socket only. Its `default` network is a NAT
@@ -1155,18 +1157,9 @@ machine, so it stays within <<state,what this repository provisions>>.
 
 ==== Building VMs from the terminal
 
-Three more tools from the archive make VMs quicker to build than
+Two more tools from the archive make VMs quicker to build than
 `virt-install` and an installer ISO:
 
-* *Incus* manages VMs and containers from ready-made images:
-  `incus launch images:debian/13 vm1 --vm`, then `+incus exec vm1 -- bash+`.
-  It does not use libvirt and runs beside it, with a daemon of its own. The
-  role enables its socket and, once, runs `incus admin init --minimal`,
-  which creates a `dir` storage pool and a NAT bridge, `incusbr0`; both are
-  skipped where systemd is not running, and the initialisation is skipped as
-  soon as any storage pool exists. `kvm_incus_init: false` leaves it to you.
-  Like libvirtd, Incus listens on a unix socket only, and the dnsmasq on
-  its bridge answers only the instances on it.
 * *guestfs-tools* builds and changes disk images without booting them:
   `virt-builder` makes one from a template, `virt-customize` installs
   packages or files into one, `virt-cat` and `virt-edit` read and edit the
