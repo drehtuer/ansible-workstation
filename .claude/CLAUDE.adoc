@@ -161,7 +161,7 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
 | README, _neovim, and the vi/vim alternatives_
 
 | `docker` group membership is accepted on a single-user workstation; so are
-  `kvm`, `libvirt` and `incus-admin`
+  `kvm` and `libvirt`
 | README, _Docker_ and _KVM_
 
 | `.wslconfig` belongs to the `wslconfig` role on the Windows side, amended
@@ -211,7 +211,7 @@ Do not relitigate these. Each was considered and settled; the reasoning lives in
 | `docker` and `fonts` are roles of their own, not additions to `base`
 | README, _What gets installed_
 
-| The account that joins `docker`, `kvm`, `libvirt` and `incus-admin` is the
+| The account that joins `docker`, `kvm` and `libvirt` is the
   one running the playbook: `workstation_user` defaults to
   `ansible_facts.user_id`, overridable with `-e`
 | README, _The account that joins groups_

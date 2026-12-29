@@ -90,39 +90,3 @@
     name: libvirtd
     enabled: true
   when: ansible_facts.service_mgr == "systemd"
-
-# Socket activation: the daemon starts on the first request, and the socket
-# must be up for the initialisation below.
-- name: Enable the Incus socket
-  become: true
-  ansible.builtin.systemd_service:
-    name: incus.socket
-    enabled: true
-    state: started
-  when: ansible_facts.service_mgr == "systemd"
-
-# In check mode on a machine without Incus there is nothing to ask yet.
-- name: Read the Incus storage pools
-  become: true
-  ansible.builtin.command:
-    argv: [incus, storage, list, --format, csv]
-  register: kvm_incus_pools
-  changed_when: false
-  check_mode: false
-  failed_when:
-    - kvm_incus_pools.rc != 0
-    - not ansible_check_mode
-  when:
-    - ansible_facts.service_mgr == "systemd"
-    - kvm_incus_init | bool
-
-- name: Initialise Incus with a storage pool and a bridge
-  become: true
-  ansible.builtin.command:
-    argv: [incus, admin, init, --minimal]
-  changed_when: true
-  when:
-    - ansible_facts.service_mgr == "systemd"
-    - kvm_incus_init | bool
-    - kvm_incus_pools.rc == 0
-    - kvm_incus_pools.stdout | trim | length == 0
